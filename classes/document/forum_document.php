@@ -54,7 +54,6 @@ class forum_document extends document {
      * constructor
      */
     public function __construct(&$post, $forumid, $courseid, $itemtype, $contextid) {
-        global $DB;
 
         // Generic information.
         $doc = new StdClass;
@@ -65,8 +64,7 @@ class forum_document extends document {
 
         $doc->title        = $post['subject'];
 
-        $user = $DB->get_record('user', ['id' => $post['userid']]);
-        $doc->author       = fullname($user);
+        $doc->author       = self::get_author_name($post['userid']);
         $doc->contents     = $post['message'];
         $doc->date         = $post['created'];
         $doc->url          = forum_document_wrapper::make_link($post['discussion'], $post['id']);

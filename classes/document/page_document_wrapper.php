@@ -51,108 +51,44 @@ class page_document_wrapper extends document_wrapper {
     }
 
     /**
-     * part of standard API
+     * Gets the records to index, one at a time.
+     * @return \moodle_recordset
      */
     public static function get_iterator() {
         global $DB;
 
-        return $DB->get_records('page');
+        return $DB->get_recordset('page');
     }
 
     /**
-     * part of standard API
-     * this function does not need a content iterator, returns all the info itself;
-     * @param notneeded to comply API, remember to fake the iterator array though
-     * @return an array of searchable documents
+     * Gets the search documents of one page instance.
+     * @param object $page a page record
+     * @return array of searchable documents
      */
-    public static function get_content_for_index(&$iterator) {
-        global $DB;
-
-        // Starting with Moodle native pages.
-        $documents = [];
-
-        $sql = "
-            SELECT
-                id as trueid,
-                p.*
-            FROM
-                {page} p
-        ";
-        if ($pages = $DB->get_records_sql($sql)) {
-
-            foreach ($pages as $apage) {
-                $coursemodule = $DB->get_field('modules', 'id', ['name' => 'page']);
-                $params = ['course' => $apage->course, 'module' => $coursemodule, 'instance' => $apage->id];
-                if ($cm = $DB->get_record('course_modules', $params)) {
-                    $context = context_module::instance($cm->id);
-                    $apage->id = $cm->id;
-                    $vars = get_object_vars($apage);
-                    $documents[] = new page_document($vars, $context->id);
-                    mtrace("finished $apage->name");
-                }
-            }
-        }
-        return $documents;
+    public static function get_content_for_index(&$page) {
+        $document = self::build_document($page);
+        return $document ? [$document] : [];
     }
 
     /**
-     * part of standard API.
-     * returns a single page search document based on a page_entry id
-     * @param id the id of the accessible document
-     * @return a searchable object or null if failure
+     * Returns the search document of a page.
+     * @param int $id the page instance id
+     * @param string $itemtype
+     * @return page_document|null
      */
     public static function single_document($id, $itemtype) {
         global $DB;
 
-        // Rewriting with legacy moodle databse API.
-        $sql = "
-            SELECT
-               p.id as trueid,
-               cm.id as id,
-               p.course as course,
-               p.name as name,
-               p.intro as intro,
-               p.content as content,
-               p.timemodified as timemodified
-            FROM
-                {page} p,
-                {course_modules} cm,
-                {modules} m
-            WHERE
-                cm.instance = p.id AND
-                cm.course = p.course AND
-                cm.module = m.id AND
-                m.name = 'page' AND
-                ((p.content != '' AND
-                p.content != ' ' AND
-                p.content != '&nbsp;') OR
-                p.id = ?)
-        ";
-        $page = $DB->get_record_sql($sql, [$id]);
-
-        if ($page) {
-            $cm = $DB->get_record('course_modules', ['id' => $page->id]);
-            $context = context_module::instance($cm->id);
-            $vars = get_object_vars($page);
-            return new page_document($vars, $context->id);
-        }
-        mtrace("no pages");
-        return null;
+        $page = $DB->get_record('page', ['id' => $id]);
+        return $page ? self::build_document($page) : null;
     }
 
     /**
-     * returns the var names needed to build a sql query for addition/deletions
-     * [primary id], [table name], [time created field name], [time modified field name],
-     * [additional where conditions for sql]
-     *
+     * Returns the table definitions used for the differential update of the index.
+     * @return array
      */
     public static function db_names() {
-        $select = "
-            (content != '' AND
-            content != ' ' AND
-            content != '&nbsp;')
-        ";
-        return [['id', 'page', 'timemodified', 'timemodified', 'any', $select]];
+        return [['id', 'page', 'timemodified', 'timemodified', 'page']];
     }
 
     /**
@@ -167,35 +103,24 @@ class page_document_wrapper extends document_wrapper {
      * @return true if access is allowed, false elsewhere
      */
     public static function check_text_access($path, $itemtype, $thisid, $user, $groupid, $contextid) {
-        global $CFG;
+        return self::get_visible_cm($contextid, 'page', $user) !== null;
+    }
 
-        include_once("{$CFG->dirroot}/{$path}/lib.php");
-
-        $p = $DB->get_record('page', ['id' => $thisid]);
-        $modulecontext = $DB->get_record('context', ['id' => $contextid]);
-        $cm = $DB->get_record('course_modules', ['id' => $modulecontext->instanceid]);
-
-        if (empty($cm)) {
-            return false; // Shirai 20090530 - MDL19342 - course module might have been deleted.
+    /**
+     * Builds the document of a page record.
+     * @param object $page a page record
+     * @return page_document|null null if the course module does not exist
+     */
+    protected static function build_document($page) {
+        $cm = get_coursemodule_from_instance('page', $page->id, $page->course, false, IGNORE_MISSING);
+        if (!$cm) {
+            return null;
         }
 
-        $coursecontext = context_course::instance($p->course);
-        $course = $DB->get_record('course', ['id' => $p->course]);
-
-        // Check if course is visible.
-        if (!$course->visible && !has_capability('moodle/course:viewhiddencourses', $coursecontext)) {
-            return false;
-        }
-
-        // Check if user is registered in course or course is open to guests.
-        if (!$course->guest && !has_capability('moodle/course:view', $coursecontext)) {
-            return false;
-        }
-
-        // Check if found course module is visible.
-        if (!$cm->visible && !has_capability('moodle/course:viewhiddenactivities', $modulecontext)) {
-            return false;
-        }
-        return true;
+        $vars = get_object_vars($page);
+        // The document is identified by the instance, the link uses the course module.
+        $vars['trueid'] = $page->id;
+        $vars['id'] = $cm->id;
+        return new page_document($vars, context_module::instance($cm->id)->id);
     }
 }

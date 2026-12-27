@@ -70,6 +70,8 @@ class user_document extends document {
         $doc->url           = user_document_wrapper::make_link($userid, 'user');
 
         // Module specific information; optional.
+        $data = new StdClass();
+        $data->user = $userid;
 
         /*
          * construct the parent class

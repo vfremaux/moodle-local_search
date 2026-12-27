@@ -54,7 +54,6 @@ class assign_document extends document {
      * @param string $contextid
      */
     public function __construct($assignment, $assignmentmoduleid, $itemtype, $courseid, $ownerid, $contextid) {
-        global $DB;
 
         // Generic information; required.
         $doc = new StdClass;
@@ -68,8 +67,7 @@ class assign_document extends document {
         $doc->date          = $assignment['datemodified'];
 
         // Remove '(ip.ip.ip.ip)' from chat author list.
-        $owner = $DB->get_record('user', ['id' => $ownerid]);
-        $doc->author        = fullname($owner);
+        $doc->author        = self::get_author_name($ownerid);
         $doc->contents      = $assignment['intro'];
         $doc->url           = assign_document_wrapper::make_link($assignmentmoduleid, $itemtype, $ownerid);
 

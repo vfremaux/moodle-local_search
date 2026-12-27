@@ -51,7 +51,6 @@ class user_blog_attachment_document extends document {
      * constructor
      */
     public function __construct(&$post, $contextid) {
-        global $DB;
 
         // Generic information; required.
         $doc = new StdClass;
@@ -60,18 +59,19 @@ class user_blog_attachment_document extends document {
         $doc->itemtype      = 'attachment';
         $doc->contextid     = $contextid;
 
-        $user = $DB->get_record('user', ['id' => $post['userid']]);
-
         // We cannot call userdate with relevant locale at indexing time.
         $doc->title         = get_string('file').' : '.$post['subject'];
         $doc->date          = $post['created'];
 
         // Remove '(ip.ip.ip.ip)' from chat author list.
-        $doc->author        = fullname($user);
+        $doc->author        = self::get_author_name($post['userid']);
         $doc->contents      = $post['alltext'];
         $doc->url           = user_document_wrapper::make_link($post['id'], 'attachment');
 
         // Module specific information; optional.
+        $data = new StdClass();
+        $data->user = $post['userid'];
+        $data->post = $post['id'];
 
         // Construct the parent class.
         parent::__construct($doc, $data, 0, 0, $post['userid'], PATH_FOR_SEARCH_TYPE_USER);

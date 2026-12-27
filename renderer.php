@@ -84,6 +84,7 @@ class local_search_renderer extends plugin_renderer_base {
         $template->title = $adv->title;
         $template->staturl = new moodle_url('/local/search/stats.php');
         $template->queryurl = new moodle_url('/local/search/query.php');
+        $optionsmenu = [];
         foreach ($moduletypes as $mod) {
             if ($mod != 'all') {
                 if ($mod != 'user' && $mod != 'course') {

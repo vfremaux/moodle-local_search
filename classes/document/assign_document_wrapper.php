@@ -30,6 +30,7 @@ namespace local_search\document;
 use local_search\document_wrapper;
 use moodle_url;
 use context_module;
+use StdClass;
 
 /**
  * the document wrapper
@@ -71,104 +72,74 @@ class assign_document_wrapper extends document_wrapper {
     }
 
     /**
-     * part of search engine API
-     *
+     * Gets the documents of an assignment : its description and the text of the submitted files.
+     * @param object $instance an assign record
+     * @return array of searchable documents
      */
     public static function get_content_for_index(&$instance) {
-        global $CFG, $DB;
+        global $DB;
 
-        $documents = [];
-        $fs = get_file_storage();
+        $cm = get_coursemodule_from_instance('assign', $instance->id, $instance->course, false, IGNORE_MISSING);
+        if (!$cm) {
+            return [];
+        }
+        $context = context_module::instance($cm->id);
 
-        $coursemodule = $DB->get_field('modules', 'id', ['name' => 'assignment']);
-        $params = ['course' => $instance->course, 'module' => $coursemodule, 'instance' => $instance->id];
-        $cm = $DB->get_record('course_modules', $params);
+        $documents = [self::build_description($instance, $cm, $context)];
 
-        if ($cm) {
-            $context = context_module::instance($cm->id);
-
-            $instance->authors = '';
-            $instance->date = $instance->timemodified;
-            $arr = get_object_vars($instance);
-            $documents[] = new assign_document($arr, $cm->id, 'description', $instance->course, null, $context->id);
-
-            $submissions = assignment_get_all_submissions($instance);
-            if ($submissions) {
-                foreach ($submissions as $submission) {
-                    $owner = $DB->get_record('user', ['id' => $submission->userid]);
-                    $submission->authors = fullname($owner);
-                    $submission->date = $submission->timemodified;
-                    $submission->name = "submission:";
-                    $submission->cmid = $cm->id;
+        $config = get_config('local_search');
+        if (!empty($config->enable_file_indexing)) {
+            $select = "contextid = ? AND component = 'assignsubmission_file' AND filearea = 'submission_files' AND filename <> '.'";
+            foreach ($DB->get_fieldset_select('files', 'id', $select, [$context->id]) as $fileid) {
+                if ($document = self::get_submission_document($fileid)) {
+                    $documents[] = $document;
                 }
             }
-            mtrace("finished assign {$instance->name}");
-            return $documents;
         }
-        return [];
+
+        mtrace("finished assign {$instance->name}");
+        return $documents;
     }
 
     /**
-     * returns a single data search document based on an assignment
-     * @param string $id the id of the searchable item
-     * @param string $itemtype the type of information
+     * Returns the document of an assignment description or of a submitted file.
+     * @param int $id the assignment id (description) or the file id (submission)
+     * @param string $itemtype
+     * @return \local_search\document|null
      */
     public static function single_document($id, $itemtype) {
         global $DB;
 
-        if ($itemtype == 'description') {
-            if (!$assignment = $DB->get_record('assign', ['id' => $id])) {
-                return null;
-            }
-        } else if ($itemtype == 'submission') {
-            if ($submission = $DB->get_record('assign_submission', ['id' => $id])) {
-                if (!$assignment = $DB->get_record('assign', ['id' => $submission->assignment])) {
-                    return null;
-                }
-            } else {
-                return null;
-            }
+        if ($itemtype == 'submission') {
+            return self::get_submission_document($id);
         }
-        $course = $DB->get_record('course', ['id' => $assignment->course]);
-        $coursemodule = $DB->get_field('modules', 'id', ['name' => 'assignment']);
-        $params = ['course' => $course->id, 'module' => $coursemodule, 'instance' => $assignment->id];
-        $cm = $DB->get_record('course_modules', $params);
 
-        if ($cm) {
-            $context = context_module::instance($cm->id);
-
-            // Should be only one.
-            if ($itemtype == 'description') {
-                $arr = get_object_vars($assignment);
-                $document = new assign_document($arr, $cm->id, 'description', $assignment->course, null, $context->id);
-                return $document;
-            }
-            if ($itemtype == 'submission') {
-                $file = $fs->get_file_by_id($id);
-                $void = [];
-                $submission->courseid = $assignment->course;
-                return search_get_physical_file(
-                    $void,
-                    $file,
-                    $submission,
-                    $context->id,
-                    'assign_submission_document',
-                    true
-                );
-            }
+        if (!$assignment = $DB->get_record('assign', ['id' => $id])) {
+            return null;
         }
-        return null;
+        $cm = get_coursemodule_from_instance('assign', $assignment->id, $assignment->course, false, IGNORE_MISSING);
+        if (!$cm) {
+            return null;
+        }
+        return self::build_description($assignment, $cm, context_module::instance($cm->id));
     }
 
     /**
-     * returns the var names needed to build a sql query for addition/deletions
-     * // TODO chat indexable records are virtual. Should proceed in a special way
-     * // [primary id], [table name], [time created field name], [time modified field name], [itemtype]
+     * Returns the table definitions used for the differential update of the index. Submissions documents
+     * are identified by the submitted files.
+     * @return array
      */
     public static function db_names() {
+        $config = get_config('local_search');
+
+        $filewhere = "f.component = 'assignsubmission_file' AND f.filearea = 'submission_files' AND f.filename <> '.'";
+        if (empty($config->enable_file_indexing)) {
+            $filewhere = '1 = 0';
+        }
+
         return [
             ['id', 'assign', 'timemodified', 'timemodified', 'description'],
-            ['id', 'assign_submission', 'timecreated', 'timemodified', 'submission'],
+            ['f.id', 'files', 'f.timecreated', 'f.timemodified', 'submission', $filewhere, ' f '],
         ];
     }
 
@@ -189,75 +160,45 @@ class assign_document_wrapper extends document_wrapper {
      * @return true if access is allowed, false elsewhere
      */
     public static function check_text_access($path, $itemtype, $thisid, $user, $groupid, $contextid) {
-        global $CFG, $USER, $DB;
+        global $CFG, $DB;
 
-        include_once("{$CFG->dirroot}/{$path}/lib.php");
-        $config = get_config('local_search');
+        require_once($CFG->dirroot.'/mod/assign/locallib.php');
 
-        // Get the chat session and all related stuff.
+        if (!$cm = self::get_visible_cm($contextid, 'assign', $user)) {
+            return false;
+        }
+
         if ($itemtype == 'description') {
-            $assignment = $DB->get_record('assign', ['id' => $thisid]);
-        } else if ($itemtype == 'submitted') {
-            $submission = $DB->get_record('assign_submissions', ['id' => $thisid]);
-            $assignment = $DB->get_record('assign', ['id' => $submission->assignment]);
-        }
-        $context = $DB->get_record('context', ['id' => $contextid]);
-        $cm = get_record('course_modules', 'id', $context->instanceid);
-
-        if (empty($cm)) {
-            return false; // Shirai 20090530 - MDL19342 - course module might have been delete.
-        }
-
-        if (!$cm->visible and !has_capability('moodle/course:viewhiddenactivities', $context)) {
-            if (!empty($config->access_debug)) {
-                echo "search reject : hidden assign ";
+            if (!$assignment = $DB->get_record('assign', ['id' => $cm->instance])) {
+                return false;
             }
-            return false;
-        }
-
-        /*
-         * group consistency check : checks the following situations about groups
-         * trap if user is not same group and groups are separated
-        $current_group = get_current_group($course->id);
-        $course = get_record('course', 'id', $assignment->course);
-        if ((groupmode($course, $cm) == SEPARATEGROUPS) &&
-                !ismember($groupid) &&
-                        !has_capability('moodle/site:accessallgroups', $context)){
-            if (!empty($CFG->search_access_debug)) {
-                echo "search reject : assignment element is in separated group ";
+            // The description may be hidden until submissions are open.
+            if (!$assignment->alwaysshowdescription && time() < $assignment->allowsubmissionsfromdate) {
+                return has_capability('mod/assign:grade', $cm->context, $user->id);
             }
-            return false;
+            return true;
         }
-        */
 
-        // User ownership check :
-        // Trap if user is not owner of the resource and the ressource is a submission/attachement.
-        if ($itemtype == 'submission' && $USER->id != $submission->userid && !has_capability('mod/assign:view', $context)) {
-            if (!empty($config->access_debug)) {
-                echo "search reject : i'm not owner of this assign ";
+        if ($itemtype == 'submission') {
+            // Submission documents are identified by the submitted file.
+            $file = get_file_storage()->get_file_by_id($thisid);
+            if (!$file || $file->get_contextid() != $contextid) {
+                return false;
             }
-            return false;
-        }
-
-        // Date check : no submission may be viewed before duedate.
-        if ($itemtype == 'submission' && $assignment->duedate < time()) {
-            if (!empty($config->access_debug)) {
-                echo "search reject : cannot read submissions before end of assign ";
+            $params = ['id' => $file->get_itemid(), 'assignment' => $cm->instance];
+            if (!$submission = $DB->get_record('assign_submission', $params)) {
+                return false;
             }
-            return false;
-        }
-
-        // Ownership check : checks the following situations about user.
-        // Trap if user is not owner and cannot see other's entries.
-        // TODO : typically may be stored into indexing cache.
-        if (!has_capability('mod/assign:view', $context)) {
-            if (!empty($config->access_debug)) {
-                echo "search reject : cannot read past sessions ";
+            $assign = new \assign($cm->context, $cm, $cm->get_course());
+            if (empty($submission->userid)) {
+                // Team submission.
+                return $assign->can_view_group_submission($submission->groupid);
             }
-            return false;
+            return $assign->can_view_submission($submission->userid);
         }
 
-        return true;
+        // Unknown type of information.
+        return false;
     }
 
     /**
@@ -265,14 +206,73 @@ class assign_document_wrapper extends document_wrapper {
      *
      */
     public static function link_post_processing($title) {
-        if (!function_exists('search_assignment_getstring')) {
-            function search_assignment_getstring($matches) {
-                return get_string($matches[1], 'assignment');
+        // Translates the information type that prefixes the indexed title.
+        $title = preg_replace_callback('/^(description|submission):/i', function ($matches) {
+            if (strtolower($matches[1]) == 'description') {
+                return get_string('description').':';
             }
-        }
-
-        $title = preg_replace_callback('/^(description|submitted)/', 'search_assignment_getstring', $title);
+            return get_string('submission', 'assign').':';
+        }, $title);
 
         return parent::link_post_processing($title);
+    }
+
+    /**
+     * Builds the description document of an assignment.
+     * @param object $assignment an assign record
+     * @param object $cm the course module
+     * @param \context $context the module context
+     * @return assign_document
+     */
+    protected static function build_description($assignment, $cm, $context) {
+        $vars = get_object_vars($assignment);
+        $vars['datemodified'] = $assignment->timemodified;
+        return new assign_document($vars, $cm->id, 'description', $assignment->course, 0, $context->id);
+    }
+
+    /**
+     * Builds the document of a submitted file, if file indexing is enabled and the file can be converted to text.
+     * @param int $fileid
+     * @return \local_search\document|null
+     */
+    protected static function get_submission_document($fileid) {
+        global $DB;
+
+        $config = get_config('local_search');
+        if (empty($config->enable_file_indexing)) {
+            return null;
+        }
+
+        $file = get_file_storage()->get_file_by_id($fileid);
+        if (!$file || $file->get_component() != 'assignsubmission_file') {
+            return null;
+        }
+        if (!$submission = $DB->get_record('assign_submission', ['id' => $file->get_itemid()])) {
+            return null;
+        }
+        if (!$assignment = $DB->get_record('assign', ['id' => $submission->assignment])) {
+            return null;
+        }
+        $cm = get_coursemodule_from_instance('assign', $assignment->id, $assignment->course, false, IGNORE_MISSING);
+        if (!$cm) {
+            return null;
+        }
+        $context = context_module::instance($cm->id);
+        $owner = $submission->userid ? $DB->get_record('user', ['id' => $submission->userid]) : null;
+
+        $object = new StdClass();
+        $object->id = $submission->id;
+        $object->fileid = $file->get_id();
+        $object->name = $assignment->name;
+        $object->assignmentname = $assignment->name;
+        $object->timecreated = $submission->timecreated;
+        $object->authors = $owner ? fullname($owner) : '';
+        $object->cmid = $cm->id;
+        $object->courseid = $assignment->course;
+
+        $void = [];
+        $document = search_get_physical_file($void, $file, $object, $context->id,
+                '\\local_search\\document\\assign_submission_document', true);
+        return $document ?: null;
     }
 }

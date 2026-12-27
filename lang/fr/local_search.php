@@ -88,10 +88,12 @@ $string['enteryoursearchquery'] = 'Taper votre requête';
 $string['errors'] = 'Erreurs ';
 $string['filesinindexdirectory'] = 'Fichier dans le répertoire d\'index';
 $string['fromutf'] = 'Depuis utf8';
+$string['fullwildcardquery'] = 'Une requête composée uniquement de jokers n\'est pas autorisée.';
 $string['globalsearchdisabled'] = 'La recherche globale n\'est pas activée.';
 $string['go'] = 'Chercher !';
 $string['handlingfor'] = 'Traitement supplémentaire pour ';
 $string['invalidindexerror'] = 'Le répertoire d\'index contient un index non valide ou rien du tout.';
+$string['invalidquery'] = 'La requête de recherche n\'est pas valide (vérifiez les parenthèses, guillemets et jokers).';
 $string['ittook'] = 'Il a fallu ';
 $string['modulessearchswitches'] = 'Activation de l\'indexation des modules ';
 $string['next'] = 'Suite';
@@ -104,7 +106,8 @@ $string['openedon'] = 'ouvert le';
 $string['otherssearchswitches'] = 'Autres types de plugins';
 $string['pdfhandling'] = 'Prise en charge des PDF';
 $string['pluginname'] = 'Moteur de recherche global';
-$string['privacy:metadata'] = 'Le moteur de recherche local, bien que pouvant indexer des données liées à des utisateurs, ne stocke lui même aucune donnée personnelle.';
+$string['privacy:metadata'] = 'Le moteur de recherche local, bien que pouvant indexer des données liées à des utisateurs, ' .
+    'ne stocke lui même aucune donnée personnelle.';
 
 $string['resultsreturnedfor'] = ' résultats trouvés pour ';
 $string['runindexer'] = 'Lancer l\'indexation (réelle)';
@@ -135,16 +138,3 @@ $string['versiontoolow'] = 'La recherche globale requiert PHP 5.0.0 ou une versi
 $string['whichmodulestosearch'] = 'Rechercher dans quels modules ?';
 $string['wordhandling'] = 'Prise en charge des documents Word Microsoft';
 $string['wordsintitle'] = 'Termes dans le titre';
-
-
-
-
-
-
-
-
-
-
-
-
-

@@ -163,32 +163,6 @@ class label_document_wrapper extends document_wrapper {
      * @return true if access is allowed, false elsewhere
      */
     public static function check_text_access($path, $itemtype, $thisid, $user, $groupid, $contextid) {
-        global $DB;
-
-        $r = $DB->get_record('label', ['id' => $thisid]);
-        $modulecontext = $DB->get_record('context', ['id' => $contextid]);
-        if (!$r || !$modulecontext) {
-            return false;
-        }
-        $cm = $DB->get_record('course_modules', ['id' => $modulecontext->instanceid]);
-        if (empty($cm)) {
-            return false; // Course module might have been deleted.
-        }
-
-        $coursecontext = context_course::instance($r->course);
-
-        // Check if englobing course is visible.
-        if (!has_capability('moodle/course:view', $coursecontext)) {
-            return false;
-        }
-
-        // Check if found course module is visible.
-        if (!$cm->visible && !has_capability('moodle/course:viewhiddenactivities', $modulecontext)) {
-            return false;
-        }
-
-        // The raw course module record has no user visibility : ask the course modinfo for the searching user.
-        $cminfo = get_fast_modinfo($cm->course, $user->id)->get_cm($cm->id);
-        return (bool)$cminfo->uservisible;
+        return self::get_visible_cm($contextid, 'label', $user) !== null;
     }
 }

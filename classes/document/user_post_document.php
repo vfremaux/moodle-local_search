@@ -52,7 +52,6 @@ class user_post_document extends document {
      * Constructor.
      */
     public function __construct(&$post, $userid, $contextid) {
-        global $DB;
 
         // Generic information; required.
         $doc = new StdClass;
@@ -65,18 +64,19 @@ class user_post_document extends document {
             throw new moodle_exception(print_r($doc, true));
         }
 
-        $user = $DB->get_record('user', ['id' => $userid]);
-
         // We cannot call userdate with relevant locale at indexing time.
         $doc->title         = $post['subject'];
         $doc->date          = $post['created'];
 
         // Remove '(ip.ip.ip.ip)' from chat author list.
-        $doc->author        = fullname($user);
+        $doc->author        = self::get_author_name($userid);
         $doc->contents      = $post['description'];
         $doc->url           = user_document_wrapper::make_link($post['id'], 'post');
 
         // Module specific information; optional.
+        $data = new StdClass();
+        $data->user = $userid;
+        $data->post = $post['id'];
 
         // Construct the parent class.
         parent::__construct($doc, $data, 0, 0, $userid, PATH_FOR_SEARCH_TYPE_USER);

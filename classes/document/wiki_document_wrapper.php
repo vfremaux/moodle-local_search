@@ -47,97 +47,13 @@ require_once($CFG->dirroot.'/mod/wiki/locallib.php');
 
 class wiki_document_wrapper extends document_wrapper {
     /**
-     * converts a page name to cope Wiki constraints. Transforms spaces in plus.
-     * @param str the name to convert
-     * @return the converted name
-     */
-    protected static function wiki_name_convert($str) {
-        return str_replace(' ', '+', $str);
-    }
-
-    /**
-     * constructs a valid link to a wiki content
-     * @param int $instanceid
-     * @param string $title
-     * @param int $version
-     * @return an url
+     * Constructs a link to a wiki page.
+     * @param int $instanceid the page id
+     * @param int $contextid
+     * @return moodle_url
      */
     public static function make_link($instanceid, $contextid = null) {
-
-        // Get an additional subentity id dynamically.
-        $extravars = func_get_args();
-        array_shift($extravars);
-        $title = array_shift($extravars);
-        $version = array_shift($extravars);
-
-        $params = ['wid' => $instanceid, 'page' => self::wiki_name_convert($title), 'version' => $version];
-        return new moodle_url('/mod/wiki/view.php', $params);
-    }
-
-    /**
-     * rescued and converted from ewikimoodlelib.php
-     * retrieves latest version of a page
-     * @param object $entry the wiki object as a reference
-     * @param string $pagename the name of the page known by the wiki engine
-     * @param int $version
-     */
-    protected static function get_latest_page(&$entry, $pagename, $version = 0) {
-        global $DB;
-
-        if ($version > 0 && is_int($version)) {
-            $version = "AND (version = $version)";
-        } else {
-            $version = '';
-        }
-
-        $select = "(pagename = ?) AND wiki = ? $version ";
-        $sort   = 'version DESC';
-
-        // Change this to recordset_select, as per http://docs.moodle.org/en/Datalib_Notes.
-        if ($resultarr = $DB->get_records_select('wiki_pages', $select, [$pagename, $entry->id], $sort, '*', 0, 1)) {
-            foreach ($resultarr as $obj) {
-                $resultobj = $obj;
-            }
-        }
-
-        if (isset($resultobj)) {
-            $resultobj->meta = @unserialize($resultobj->meta);
-            return $resultobj;
-        } else {
-            return false;
-        }
-    }
-
-    /**
-     * fetches all pages, including old versions
-     * @param object $entry the wiki object as a reference
-     * @return an array of record objects that represents pages of this wiki object
-     */
-    protected static function get_pages(&$entry) {
-        global $DB;
-
-        return $DB->get_records('wiki_pages', ['wiki' => $entry->id]);
-    }
-
-    /**
-     * fetches all the latest versions of all the pages
-     * @param object $entry
-     */
-    protected static function get_latest_pages(&$entry) {
-        global $DB;
-
-        $pages = [];
-
-        if ($ids = $DB->get_records('wiki_pages', ['subwikiid' => $entry->id], '', 'distinct pagename')) {
-            if ($pagesets = $DB->get_records('wiki_pages', ['subwikiid' => $entry->id], '', 'distinct pagename')) {
-                foreach ($pagesets as $apageset) {
-                    $pages[] = self::get_latest_page($entry, $apageset->pagename);
-                }
-            } else {
-                return false;
-            }
-        }
-        return $pages;
+        return new moodle_url('/mod/wiki/view.php', ['pageid' => $instanceid]);
     }
 
     /**
@@ -152,59 +68,40 @@ class wiki_document_wrapper extends document_wrapper {
     }
 
     /**
-     * part of search engine API
-     * @param wiki a wiki instance
-     * @return an array of searchable deocuments
+     * Gets the documents of all pages of all sub wikis of a wiki.
+     * @param object $wiki a wiki record
+     * @return array of searchable documents
      */
     public static function get_content_for_index(&$wiki) {
-        global $DB;
+        $cm = get_coursemodule_from_instance('wiki', $wiki->id, $wiki->course, false, IGNORE_MISSING);
+        if (!$cm) {
+            return [];
+        }
+        $context = context_module::instance($cm->id);
 
         $documents = [];
-        $entries = wiki_get_page_list($wiki->id);
-        if ($entries) {
-            $coursemodule = $DB->get_field('modules', 'id', ['name' => 'wiki']);
-            $params = ['course' => $wiki->course, 'module' => $coursemodule, 'instance' => $wiki->id];
-            $cm = $DB->get_record('course_modules', $params);
-            $context = context_module::instance($cm->id);
-            foreach ($entries as $entry) {
-
-                // Latest pages.
-                $pages = self::get_latest_pages($entry);
-                if (is_array($pages)) {
-                    foreach ($pages as $page) {
-                        if (strlen($page->content) > 0) {
-                            $arr = get_object_vars($page);
-                            $documents[] = new wiki_document($arr, $entry->wikiid, $entry->course, $entry->groupid,
-                                                                  $page->userid, $context->id);
-                        }
-                    }
-                }
-            }
+        foreach (self::get_wiki_pages('s.wikiid = ?', [$wiki->id]) as $page) {
+            $documents[] = self::build_document($page, $wiki->course, $context);
         }
         return $documents;
     }
 
     /**
-     * returns a single wiki search document based on a wiki_entry id
-     * @param id the id of the wiki
-     * @param itemtype the type of information (standard)
-     * @return a searchable document
+     * Returns the document of a wiki page.
+     * @param int $id the page id
+     * @param string $itemtype
+     * @return wiki_document|null
      */
     public static function single_document($id, $itemtype) {
-        global $DB;
-
-        $page = $DB->get_record('wiki_pages', ['id' => $id]);
-        $versions = $DB->get_records('wiki_versions', ['pageid' => $page->id], 'timecreated DESC');
-        $version = array_shift($versions); // Use only most recent version. there should be one at least.
-        $page->version = $version->version;
-        $subwiki = $DB->get_record('wiki_subwikis', ['id' => $page->subwikiid]);
-        $wiki = $DB->get_record('wiki', ['id' => $subwiki->wikiid]);
-        $coursemodule = $DB->get_field('modules', 'id', ['name' => 'wiki']);
-        $params = ['course' => $wiki->course, 'module' => $coursemodule, 'instance' => $subwiki->wikiid];
-        $cm = $DB->get_record('course_modules', $params);
-        $context = context_module::instance($cm->id);
-        $vars = get_object_vars($page);
-        return new wiki_document($vars, $subwiki->wikiid, $wiki->course, $subwiki->groupid, $page->userid, $context->id);
+        $pages = self::get_wiki_pages('p.id = ?', [$id]);
+        if (!$page = reset($pages)) {
+            return null;
+        }
+        $cm = get_coursemodule_from_instance('wiki', $page->wikiid, 0, false, IGNORE_MISSING);
+        if (!$cm) {
+            return null;
+        }
+        return self::build_document($page, $cm->course, context_module::instance($cm->id));
     }
 
     /**
@@ -233,34 +130,59 @@ class wiki_document_wrapper extends document_wrapper {
     public static function check_text_access($path, $itemtype, $thisid, $user, $groupid, $contextid) {
         global $CFG, $DB;
 
-        // Get the wiki object and all related stuff.
-        $page = $DB->get_record('wiki_pages', ['id' => $thisid]);
-        $subwiki = $DB->get_record('wiki_subwikis', ['id' => $page->subwikiid]);
-        $wiki = $DB->get_record('wiki', ['id' => $subwiki->wikiid]);
-        $course = $DB->get_record('course', ['id' => $wiki->course]);
-        $context = $DB->get_record('context', ['id' => $contextid]);
-        $cm = $DB->get_record('course_modules', ['id' => $context->instanceid]);
-        if (empty($cm)) {
-            return false; // Shirai 20090530 - MDL19342 - course module might have been delete.
-        }
+        require_once($CFG->dirroot.'/mod/wiki/locallib.php');
 
-        if (!$cm->visible and !has_capability('moodle/course:viewhiddenactivities', $context)) {
-            if (!empty($CFG->search_access_debug)) {
-                echo "search reject : hidden wiki ";
-            }
+        if (!$cm = self::get_visible_cm($contextid, 'wiki', $user)) {
             return false;
         }
 
-        // Group consistency check : checks the following situations about groups.
-        // Traps if user is not same group and groups are separated.
-        if ((groups_get_activity_groupmode($cm) == SEPARATEGROUPS) &&
-                !groups_is_member($groupid) &&
-                        !has_capability('moodle/site:accessallgroups', $context)) {
-            if (!empty($CFG->search_access_debug)) {
-                echo "search reject : separated group owner wiki ";
-            }
+        if (!$page = $DB->get_record('wiki_pages', ['id' => $thisid])) {
             return false;
         }
-        return true;
+        $subwiki = $DB->get_record('wiki_subwikis', ['id' => $page->subwikiid, 'wikiid' => $cm->instance]);
+        if (!$subwiki) {
+            return false;
+        }
+
+        // Applies the wiki own rules (collaborative or individual mode, groups).
+        return (bool)wiki_user_can_view($subwiki);
+    }
+
+    /**
+     * Gets wiki pages with their sub wiki information.
+     * @param string $where
+     * @param array $params
+     * @return array
+     */
+    protected static function get_wiki_pages($where, $params) {
+        global $DB;
+
+        $sql = "
+            SELECT
+                p.*,
+                s.wikiid,
+                s.groupid
+            FROM
+                {wiki_pages} p
+            JOIN
+                {wiki_subwikis} s
+            ON
+                s.id = p.subwikiid
+            WHERE
+                {$where}
+        ";
+        return $DB->get_records_sql($sql, $params);
+    }
+
+    /**
+     * Builds the document of a wiki page.
+     * @param object $page the page, as given by get_wiki_pages()
+     * @param int $courseid
+     * @param \context $context the module context
+     * @return wiki_document
+     */
+    protected static function build_document($page, $courseid, $context) {
+        $vars = get_object_vars($page);
+        return new wiki_document($vars, $page->wikiid, $courseid, $page->groupid, $page->userid, $context->id);
     }
 }

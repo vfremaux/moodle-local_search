@@ -62,10 +62,10 @@ function get_text_for_indexing_odt($physicalfilepath) {
             $command = trim($config->odt_to_text_cmd);
             if ($CFG->ostype == 'WINDOWS') {
                 $command = str_replace('/', '\\', $command);
-                $physicalfilepath = str_replace('/', '\\', $physicalpath);
+                $physicalfilepath = str_replace('/', '\\', $physicalfilepath);
             }
             $physicalfilepath = escapeshellarg($physicalfilepath);
-            $textconvertercmd = "{$moodleroot}{$command} --encoding=UTF-8 $physicalpath";
+            $textconvertercmd = "{$moodleroot}{$command} --encoding=UTF-8 $physicalfilepath";
             mtrace("Executing : $textconvertercmd");
             $result = shell_exec($textconvertercmd);
             if ($result) {

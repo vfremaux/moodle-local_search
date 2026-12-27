@@ -114,150 +114,97 @@ class data_document_wrapper extends document_wrapper {
     }
 
     /**
-     * part of search engine API
-     * @param object $instance database the database instance
-     * @return an array of searchable documents
+     * Gets the documents of the records of a database and of their comments.
+     * @param object $instance a data record
+     * @return array of searchable documents
      */
     public static function get_content_for_index(&$instance) {
         global $DB;
 
-        $documents = [];
-        $recordtitles = [];
-        $cm = get_coursemodule_from_instance('data', $instance->id);
+        $cm = get_coursemodule_from_instance('data', $instance->id, $instance->course, false, IGNORE_MISSING);
+        if (!$cm) {
+            return [];
+        }
         $context = context_module::instance($cm->id);
 
-        // Getting records for indexing. Each record makes a document.
-        $recordscontent = self::get_data_records($instance->id, 'text,textarea');
-        if ($recordscontent) {
-            foreach (array_keys($recordscontent) as $arecordid) {
-                // Extract title as first record in order.
-                $first = $recordscontent[$arecordid]['_first'];
-                unset($recordscontent[$arecordid]['_first']);
-
-                // Concatenates all other texts.
-                $content = '';
-                foreach ($recordscontent[$arecordid] as $afield) {
-                    $content = @$content.' '.$afield;
-                }
-                unset($recordmetadata);
-                $recordmetadata = $DB->get_record('data_records', ['id' => $arecordid]);
-                $recordmetadata->title = $first;
-                $recordtitles[$arecordid] = $first;
-                $recordmetadata->content = $content;
-                $vars = get_object_vars($recordmetadata);
-                $documents[] = new data_document($vars, $instance->course, $context->id);
+        $documents = [];
+        $titles = [];
+        $records = $DB->get_records('data_records', ['dataid' => $instance->id]);
+        foreach (self::get_data_records($instance->id, 'text,textarea') as $recordid => $fields) {
+            if (!isset($records[$recordid])) {
+                continue;
             }
+            $record = self::add_record_text($records[$recordid], $fields);
+            $titles[$recordid] = $record->title;
+            $vars = get_object_vars($record);
+            $documents[] = new data_document($vars, $instance->course, $context->id);
         }
 
-        // Getting comments for indexing.
-        $recordscomments = search_get_comments('data', $instance->id);
-        if ($recordscomments) {
-            foreach ($recordscomments as $acomment) {
-                $acomment->title = $recordtitles[$acomment->itemid]; // The comment title is given as the record's title.
-                $authoruser = $DB->get_record('user', ['id' => $acomment->userid]);
-                $acomment->author = fullname($authoruser);
-                $acomment->recordid = $acomment->itemid;
-                $acomment->modified = $acomment->timecreated;
-                $acomment->dataid = $instance->id;
-                $acomment->groupid = 0;
-                $acomment->userid = $acomment->userid;
-                $vars = get_object_vars($acomment);
-                $documents[] = new data_comment_document($vars, $instance->course, $context->id);
-            }
+        foreach (self::get_comments('dr.dataid = ?', [$instance->id]) as $comment) {
+            $comment->title = $titles[$comment->recordid] ?? '';
+            $vars = get_object_vars($comment);
+            $documents[] = new data_comment_document($vars, $instance->course, $context->id);
         }
         return $documents;
     }
 
     /**
-     * returns a single data search document based on a data entry id
-     * @param int $id the id of the record
-     * @param string $itemtype the type of the information
-     * @return a single searchable document
+     * Returns the document of a database record or of a record comment.
+     * @param int $id the record or comment id
+     * @param string $itemtype 'record' or 'comment'
+     * @return \local_search\document|null
      */
     public static function single_document($id, $itemtype) {
         global $DB;
 
-        if ($itemtype == 'record') {
-            // Get main record.
-            $recordmetadata = $DB->get_record('data_records', ['id' => $id]);
-
-            // Get context.
-            $recordcourse = $DB->get_field('data', 'course', ['id' => $recordmetadata->dataid]);
-            $coursemodule = $DB->get_field('modules', 'id', ['name' => 'data']);
-            $params = ['course' => $recordcourse, 'module' => $coursemodule, 'instance' => $recordmetadata->dataid];
-            $cm = $DB->get_record('course_modules', $params);
-            $context = context_module::instance($cm->id);
-
-            // Get text fields ids in this data (computable fields).
-            // Compute text.
-            $recorddata = self::get_data_records($recordmetadata->dataid, 'text,textarea', $id);
-            if ($recorddata) {
-                $dataarr = array_values($recorddata);
-                $recordcontent = $dataarr[0]; // We cannot have more than one record here.
-
-                // Extract title as first record in order.
-                $first = $recordcontent['_first'];
-                unset($recordcontent['_first']);
-
-                // Concatenates all other texts.
-                $content = '';
-                foreach ($recordcontent as $afield) {
-                    $content = @$content.' '.$afield;
-                }
-                // Refresh from database.
-                unset($recordmetadata);
-                $recordmetadata = $DB->get_record('data_records', ['id' => $id]);
-                $recordmetadata->title = $first;
-                $recordmetadata->content = $content;
-                $arr = get_object_vars($recordmetadata);
-                return new data_document($arr, $recordcourse, $context->id);
+        $comment = null;
+        $recordid = $id;
+        if ($itemtype == 'comment') {
+            $comments = self::get_comments('c.id = ?', [$id]);
+            if (!$comment = reset($comments)) {
+                return null;
             }
-        } else if ($itemtype == 'comment') {
-            // Get main records.
-            $comment = $DB->get_record('comments', ['id' => $id]);
-            $record = $DB->get_record('data_records', ['id' => $comment->itemid]);
-
-            // Get context.
-            $recordcourse = $DB->get_field('data', 'course', ['id' => $record->dataid]);
-            $coursemodule = $DB->get_field('modules', 'id', ['name' => 'data']);
-            $params = ['course' => $recordcourse, 'module' => $coursemodule, 'instance' => $recordmetadata->dataid];
-            $cm = $DB->get_record('course_modules', $params);
-            $context = context_module::instance($cm->id);
-
-            // Add extra fields.
-            $comment->title = $DB->get_field('search_document', 'title', ['docid' => $record->id, 'itemtype' => 'record']);
-            $comment->dataid = $record->dataid;
-            $comment->groupid = $record->groupid;
-            $authoruser = $DB->get_record('user', ['id' => $comment->userid]);
-            $comment->author = fullname($authoruser);
-            $comment->recordid = $record->id;
-
-            // Make document.
-            $vars = get_object_vars($comment);
-            return new data_comment_document($vars, $recordcourse, $context->id);
-        } else {
+            $recordid = $comment->recordid;
+        } else if ($itemtype != 'record') {
             mtrace('Error : bad or missing item type');
             return null;
         }
+
+        if (!$record = $DB->get_record('data_records', ['id' => $recordid])) {
+            return null;
+        }
+        $cm = get_coursemodule_from_instance('data', $record->dataid, 0, false, IGNORE_MISSING);
+        if (!$cm) {
+            return null;
+        }
+        $context = context_module::instance($cm->id);
+
+        $contents = self::get_data_records($record->dataid, 'text,textarea', $record->id);
+        $fields = $contents[$record->id] ?? null;
+
+        if ($comment) {
+            $comment->title = $fields['_first'] ?? '';
+            $vars = get_object_vars($comment);
+            return new data_comment_document($vars, $cm->course, $context->id);
+        }
+
+        if (!$fields) {
+            return null;
+        }
+        $record = self::add_record_text($record, $fields);
+        $vars = get_object_vars($record);
+        return new data_document($vars, $cm->course, $context->id);
     }
 
     /**
-     * returns the var names needed to build a sql query for addition/deletions
-     * [primary id], [table name], [time created field name], [time modified field name]
-     * Getting comments is a complex join extracting info from the global mdl_comments table.
+     * Returns the table definitions used for the differential update of the index.
+     * @return array
      */
     public static function db_names() {
-        $commentwhere = '
-            c.contextid = ctx.id AND
-            c.itemid = dr.id AND
-            ctx.instanceid = cm.id AND
-            ctx.contextlevel = 80 AND
-            dr.dataid = ctx.instanceid ';
-        $commentjoinextension = ' c ,{data_records} dr, {course_modules} cm, {context} ctx ';
-
         return [
             ['id', 'data_records', 'timecreated', 'timemodified', 'record'],
-            ['c.id', 'comments', 'c.timecreated', 'c.timecreated', 'comment', $commentwhere, $commentjoinextension],
+            ['c.id', 'comments', 'c.timecreated', 'c.timecreated', 'comment', "c.component = 'mod_data'",
+                    ' c JOIN {data_records} dr ON dr.id = c.itemid '],
         ];
     }
 
@@ -278,116 +225,122 @@ class data_document_wrapper extends document_wrapper {
      * @return true if access is allowed, false elsewhere
      */
     public static function check_text_access($path, $itemtype, $thisid, $user, $groupid, $contextid) {
-        global $DB;
+        global $CFG, $DB;
 
-        $config = get_config('local_search');
+        require_once($CFG->dirroot.'/mod/data/locallib.php');
 
-        // Get the database object and all related stuff.
+        if (!$cm = self::get_visible_cm($contextid, 'data', $user)) {
+            return false;
+        }
+
         if ($itemtype == 'record') {
-            $record = get_record('data_records', ['id' => $thisid]);
+            $recordid = $thisid;
         } else if ($itemtype == 'comment') {
-            $comment = $DB->get_record('comments', ['id' => $thisid]);
-            $record = $DB->get_record('data_records', ['id' => $comment->recordid]);
+            // The commented item is the database record.
+            $recordid = $DB->get_field('comments', 'itemid', ['id' => $thisid]);
         } else {
             // We do not know what type of information is required.
             return false;
         }
-        $data = $DB->get_record('data', ['id' => $record->dataid]);
-        $context = $DB->get_record('context', ['id' => $contextid]);
-        $cm = $DB->get_record('course_modules', ['id' => $context->instanceid]);
-        if (empty($cm)) {
-            return false; // Shirai 20093005 - MDL19342 - course module might have been delete.
-        }
 
-        if (!$cm->visible && !has_capability('moodle/course:viewhiddenactivities', $context)) {
-            if (!empty($config->access_debug)) {
-                echo "search reject : hidden database ";
-            }
+        $record = $DB->get_record('data_records', ['id' => $recordid, 'dataid' => $cm->instance]);
+        $data = $DB->get_record('data', ['id' => $cm->instance]);
+        if (!$record || !$data) {
             return false;
         }
 
-        /*
-         * Group consistency check : checks the following situations about groups
-         * trap if user is not same group and groups are separated
-         */
-        $course = $DB->get_record('course', ['id' => $data->course]);
+        if (has_capability('mod/data:manageentries', $cm->context, $user->id)) {
+            return true;
+        }
+
+        $isowner = $record->userid == $user->id;
+        if (!$isowner && !has_capability('mod/data:viewentry', $cm->context, $user->id)) {
+            return false;
+        }
+
+        // Group check : in separate groups mode, entries of other groups are not visible.
         if (
-            (groups_get_activity_groupmode($cm) == SEPARATEGROUPS) &&
-            !groups_is_member($groupid) &&
-            !has_capability('moodle/site:accessallgroups', $context)
+            $record->groupid > 0 &&
+            groups_get_activity_groupmode($cm) == SEPARATEGROUPS &&
+            !has_capability('moodle/site:accessallgroups', $cm->context, $user->id) &&
+            !groups_is_member($record->groupid, $user->id)
         ) {
-            if (!empty($config->access_debug)) {
-                echo "search reject : separated group owned resource ";
-            }
             return false;
-        }
-
-        /*
-         * Pwnership check : checks the following situations about user
-         * trap if user is not owner and has cannot see other's entries
-         */
-        if ($itemtype == 'record') {
-            if (
-                $user->id != $record->userid &&
-                !has_capability('mod/data:viewentry', $context) &&
-                !has_capability('mod/data:manageentries', $context)
-            ) {
-                if (!empty($config->access_debug)) {
-                    echo "search reject : not owned resource ";
-                }
-                return false;
-            }
         }
 
         // Approval check.
-        // Trap if unapproved and has not approval capabilities.
-        // TODO : report a potential capability lack of : mod/data:approve.
-        $approval = $DB->get_field('data_records', 'approved', ['id' => $record->id]);
-        if (
-            !$approval &&
-            !has_capability('mod/data:manageentries', $context)
-        ) {
-            if (!empty($config->access_debug)) {
-                echo "search reject : unapproved resource ";
-            }
+        if (!data_can_view_record($data, $record, 0, false)) {
             return false;
         }
 
-        // Minimum records to view check.
-        // Trap if too few records.
-        // TODO : report a potential capability lack of : mod/data:viewhiddenentries.
-        $recordsamount = $DB->count_records('data_records', ['dataid' => $data->id]);
-        if (
-            $data->requiredentriestoview > $recordsamount &&
-            !has_capability('mod/data:manageentries', $context)
-        ) {
-            if (!empty($config->access_debug)) {
-                echo "search reject : not enough records to view ";
-            }
-            return false;
-        }
-
-        // Opening periods check.
-        // Trap if user has not capability to see hidden records and date is out of opening range.
-        // TODO : report a potential capability lack of : mod/data:viewhiddenentries.
-        $now = usertime(time());
-        if ($data->timeviewfrom > 0) {
-            if ($now < $data->timeviewfrom && !has_capability('mod/data:manageentries', $context)) {
-                if (!empty($config->access_debug)) {
-                    echo "search reject : still not open activity ";
-                }
-                return false;
-            }
-        }
-        if ($data->timeviewto > 0) {
-            if ($now > $data->timeviewto && !has_capability('mod/data:manageentries', $context)) {
-                if (!empty($config->access_debug)) {
-                    echo "search reject : closed activity ";
-                }
+        // The user may need to post some entries before viewing the others.
+        if (!$isowner && $data->requiredentriestoview > 0) {
+            $params = ['dataid' => $data->id, 'userid' => $user->id];
+            if ($DB->count_records('data_records', $params) < $data->requiredentriestoview) {
                 return false;
             }
         }
 
-        return true;
+        // Read only period check.
+        $now = time();
+        if ($data->timeviewfrom > 0 && $now < $data->timeviewfrom) {
+            return false;
+        }
+        if ($data->timeviewto > 0 && $now > $data->timeviewto) {
+            return false;
+        }
+
+        // Activity availability period.
+        list($available) = data_get_time_availability_status($data, false, $cm->context);
+        return $available;
+    }
+
+    /**
+     * Adds title and content to a database record.
+     * @param object $record the data record
+     * @param array $fields the text fields of the record, as given by get_data_records()
+     * @return object the completed record
+     */
+    protected static function add_record_text($record, array $fields) {
+        $record->title = $fields['_first'] ?? '';
+        unset($fields['_first']);
+        $record->content = implode(' ', $fields);
+        return $record;
+    }
+
+    /**
+     * Gets record comments with the information needed to build their documents.
+     * @param string $where
+     * @param array $params
+     * @return array
+     */
+    protected static function get_comments($where, $params) {
+        global $DB;
+
+        $sql = "
+            SELECT
+                c.id,
+                c.userid,
+                c.content,
+                c.timecreated AS modified,
+                dr.id AS recordid,
+                dr.dataid,
+                dr.groupid
+            FROM
+                {comments} c
+            JOIN
+                {data_records} dr
+            ON
+                dr.id = c.itemid
+            WHERE
+                c.component = 'mod_data' AND
+                {$where}
+        ";
+        $comments = $DB->get_records_sql($sql, $params);
+        foreach ($comments as $comment) {
+            $user = $DB->get_record('user', ['id' => $comment->userid]);
+            $comment->author = $user ? fullname($user) : '';
+        }
+        return $comments;
     }
 }

@@ -73,38 +73,33 @@ class course_document_wrapper extends document_wrapper {
         $context = context_course::instance($course->id);
 
         $course->teachers = get_users_by_capability($context, 'moodle/course:manageactivities', 'u.id,u.firstname,u.lastname');
-        if (!empty($teachers)) {
-            $teacherkeystoexclude = array_keys($teachers);
+        if (!empty($course->teachers)) {
+            $teacherkeystoexclude = array_keys($course->teachers);
         } else {
             $teacherkeystoexclude = [];
         }
-        $course->graders = get_users_by_capability($context, 'moodle/course:grade', 'u.id,u.firstname,u.lastname', '', '', '', '', $teacherkeystoexclude);
+        $course->graders = get_users_by_capability(
+            $context, 'moodle/course:grade', 'u.id,u.firstname,u.lastname', '', '', '', '', $teacherkeystoexclude
+        );
 
         $documents[] = new course_document($course, $course->id, 0, $course, 0, $context->id);
         return $documents;
     }
 
     /**
-     * returns a single data search document based on a course id
+     * Returns the document of a course.
      * @param int $id the course id
-     * @param string $itemtype the type of information (course is the only type)
+     * @param string $itemtype
+     * @return course_document|null
      */
     public static function single_document($id, $itemtype) {
         global $DB;
 
-        $course = $DB->get_record('course', ['id' => $id]);
-        $context = context_course::instance($course->id);
-
-        $course->teachers = get_users_by_capability($context, 'moodle/course:manageactivities', 'u.id,u.firstname,u.lastname');
-        if (!empty($teachers)) {
-            $teacherkeystoexclude = array_keys($teachers);
-        } else {
-            $teacherkeystoexclude = [];
+        if (!$course = $DB->get_record('course', ['id' => $id])) {
+            return null;
         }
-        $course->graders = get_users_by_capability($context, 'moodle/course:grade', 'u.id,u.firstname,u.lastname', '', '', '', '', $teacherkeystoexclude);
-
-        $document = new course_document($course, $course->id, 0, $course, 0, $context->id);
-        return $document;
+        $documents = self::get_content_for_index($course);
+        return reset($documents) ?: null;
     }
 
     /**
@@ -135,23 +130,14 @@ class course_document_wrapper extends document_wrapper {
      * @return true if access is allowed, false elsewhere
      */
     public static function check_text_access($path, $itemtype, $thisid, $user, $groupid, $contextid) {
-        global $CFG, $DB;
+        global $DB;
 
-        include_once("{$CFG->dirroot}/{$path}/lib.php");
-        $config = get_config('local_search');
-
-        // Get the chat session and all related stuff.
         $course = $DB->get_record('course', ['id' => $thisid]);
-        $coursecat = $DB->get_record('course_categories', ['id' => $course->category]);
-        $context = $DB->get_record('context', ['id' => $contextid]);
-
-        if (!$course->visible && !has_capability('moodle/course:viewhiddencourses', $context)) {
-            if (!empty($config->access_debug)) {
-                echo "search reject : hidden course ";
-            }
+        if (!$course) {
             return false;
         }
 
-        return true;
+        // Covers hidden courses and hidden course categories.
+        return \core_course_category::can_view_course_info($course, $user);
     }
 }

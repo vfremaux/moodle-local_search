@@ -49,7 +49,7 @@ require_login();
 require_capability('moodle/site:config', context_system::instance());
 
 if (empty($config->enable)) {
-    print_error('globalsearchdisabled', 'local_search');
+    throw new moodle_exception('globalsearchdisabled', 'local_search');
 }
 
 require_once($CFG->dirroot.'/local/search/indexlib.php');
@@ -81,9 +81,10 @@ if ($indexinfo->valid()) {
           ."any errors before proceeding.\n"
           ."\n"
           ."<a href='tests/index.php'>Test indexing</a> or "
-          ."<a href='indexer.php?areyousure=yes'>Continue indexing</a> or <a href='index.php'>Back to query page</a>."
+          ."<a href='indexer.php?areyousure=yes&amp;sesskey=".sesskey()."'>Continue indexing</a> or "
+          ."<a href='index.php'>Back to query page</a>."
           ."</pre>");
     echo $OUTPUT->footer();
 } else {
-    header('Location: indexer.php?areyousure=yes');
+    redirect(new moodle_url('/local/search/indexer.php', ['areyousure' => 'yes', 'sesskey' => sesskey()]));
 }

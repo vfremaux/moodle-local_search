@@ -49,7 +49,7 @@ class page_document extends document {
 
         // Generic information; required.
         $doc = new StdClass;
-        $doc->docid         = $page['id'];
+        $doc->docid         = $page['trueid'];
         $doc->documenttype  = SEARCH_TYPE_PAGE;
         $doc->itemtype      = 'page';
         $doc->contextid     = $contextid;

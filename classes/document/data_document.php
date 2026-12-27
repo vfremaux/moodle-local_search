@@ -49,7 +49,6 @@ class data_document extends document {
      * constructor
      */
     public function __construct(&$record, $courseid, $contextid) {
-        global $DB;
 
         // Generic information; required.
         $doc = new StdClass;
@@ -61,10 +60,7 @@ class data_document extends document {
         $doc->title     = $record['title'];
         $doc->date      = $record['timemodified'];
         // Remove '(ip.ip.ip.ip)' from data record author field.
-        if ($record['userid']) {
-            $user = $DB->get_record('user', ['id' => $record['userid']]);
-        }
-        $doc->author = (isset($user)) ? $user->firstname.' '.$user->lastname : '';
+        $doc->author = self::get_author_name($record['userid']);
         $doc->contents  = $record['content'];
         $doc->url       = data_document_wrapper::make_link($record['dataid'], $record['id']);
 

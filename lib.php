@@ -46,8 +46,15 @@ require_once($CFG->dirroot.'/local/search/searchtypes.php');
 function search_collect_searchables($namelist = false, $verbose = false) {
     global $CFG, $DB;
 
+    static $cache = null;
+
+    if ($cache !== null && !$verbose && !PHPUNIT_TEST) {
+        return $namelist ? $cache[1] : $cache[0];
+    }
+
     $searchables = array();
     $searchablesnames = array();
+    $searchabletypes = array_values(search_get_document_types());
 
     // Add courses
     $courseobj = new StdClass;
@@ -58,8 +65,6 @@ function search_collect_searchables($namelist = false, $verbose = false) {
 
     // Get all installed modules.
     if ($mods = $DB->get_records('modules', array(), 'name', 'id,name')) {
-
-        $searchabletypes = array_values(search_get_document_types());
 
         foreach ($mods as $mod) {
             if (in_array($mod->name, $searchabletypes)) {
@@ -144,6 +149,8 @@ function search_collect_searchables($namelist = false, $verbose = false) {
         }
         $searchables = array_merge($searchables, $additional);
     }
+
+    $cache = [$searchables, $searchablesnames];
 
     if ($namelist) {
         return $searchablesnames;
@@ -261,30 +268,6 @@ function search_shorten_url($url, $length = 30) {
 }
 
 /**
- * a local function for escaping
- * @param str the string to escape
- * @return the escaped string
- */
-function search_escape_string($str) {
-    global $CFG;
-
-    switch ($CFG->dbfamily) {
-        case 'mysql': {
-            $s = mysql_real_escape_string($str);
-            break;
-        }
-        case 'postgres': {
-            $s = pg_escape_string($str);
-            break;
-        }
-
-        default:
-            $s = addslashes($str);
-    }
-    return $s;
-}
-
-/**
  * simple timer function, on first call, records a current microtime stamp, outputs result on 2nd call
  * @param cli an output formatting switch
  * @return void
@@ -347,10 +330,10 @@ function search_get_physical_file(&$documents, &$file, &$object, $contextid, $ob
         mtrace("Undeterminable extension for file {$filename}.");
         return false;
     }
-    $ext = $matches[1];
+    $ext = strtolower($matches[1]);
 
     // Cannot index unallowed or unhandled types.
-    if (!preg_match("/\b$ext\b/i", $config->filetypes)) {
+    if (!preg_match('/\b'.preg_quote($ext, '/').'\b/i', (string)($config->filetypes ?? ''))) {
         mtrace($ext.' is not an allowed extension for indexing');
         return false;
     }
@@ -364,14 +347,14 @@ function search_get_physical_file(&$documents, &$file, &$object, $contextid, $ob
             if ($getsingle) {
                 $vars = get_object_vars($object);
                 $single = new $objectdocumentclass($vars, $contextid);
-                mtrace("Finished single file update $object->name ");
+                mtrace("Finished file {$filename}");
                 return $single;
             } else {
                 $vars = get_object_vars($object);
                 $document = new $objectdocumentclass($vars, $contextid);
                 $documents[] = $document;
             }
-            mtrace("finished file $object->name");
+            mtrace("finished file {$filename}");
         }
     } else {
         mtrace("fulltext handler not found for $ext type");
@@ -380,52 +363,14 @@ function search_get_physical_file(&$documents, &$file, &$object, $contextid, $ob
 }
 
 /**
- * fetches all the comments in the comment table for a particular itemid
- * Each comment will be recorded as a single document, but will link back to the instance record
- * @param database_id the database
- * @uses CFG
- * @return an array of objects representing the data record comments.
- */
-function search_get_comments($pluginname, $instanceid) {
-    global $CFG, $DB;
-
-    $cm = get_coursemodule_from_instance($pluginname, $instanceid);
-    $context = context_module::instance($cm->id);
-
-    $sql = "
-       SELECT
-            *
-       FROM
-          {comments} as c
-       WHERE
-          c.contextid = ?
-    ";
-    $comments = $DB->get_records_sql($sql, array($context->id));
-    return $comments;
-}
-
-/**
  * Incrementally updates the search index, deleting, updating modified entries
  * and adding new.
+ * @param string $doctype restricts to one document type.
+ * @return bool false if the indexing could not be run.
  */
 function search_update($doctype = null) {
-    global $CFG, $DB; // DB needed by includes.
-
-    try {
-        mtrace("\n--DELETE----");
-        include($CFG->dirroot.'/local/search/delete.php');
-        mtrace("--UPDATE----");
-        include($CFG->dirroot.'/local/search/update.php');
-        mtrace("--ADD-------");
-        include($CFG->dirroot.'/local/search/add.php');
-        mtrace("------------");
-        mtrace('done');
-
-        // Set back normal values for php limits.
-    } catch (Exception $ex) {
-        mtrace('Fatal exception from Lucene subsystem. Search engine may not have been updated.');
-        mtrace($ex);
-    }
+    $indexer = new \local_search\indexer();
+    return $indexer->update($doctype);
 }
 
 function local_search_filter_extended_chars($text) {

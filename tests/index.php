@@ -37,7 +37,7 @@ require_login();
 require_capability('moodle/site:config', $context);
 
 if (empty($config->enable)) {
-    print_error('globalsearchdisabled', 'local_search');
+    throw new moodle_exception('globalsearchdisabled', 'local_search');
 }
 
 $url = new moodle_url('/local/search/tests/index.php');

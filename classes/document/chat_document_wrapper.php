@@ -60,85 +60,72 @@ class chat_document_wrapper extends document_wrapper {
     }
 
     /**
-     * fetches all the records for a given session and assemble them as a unique track
-     * we revamped here the code of report.php for making sessions, but without any output.
-     * note that we should collect sessions "by groups" if groupmode() is SEPARATEGROUPS.
-     * @param int $chatid the database
+     * Splits the messages of a chat into sessions. A silence of 5 minutes starts a new session.
+     * In separate groups mode, each group has its own sessions.
+     * @param int $chatid
      * @param int $fromtime
      * @param int $totime
-     * @uses CFG
-     * @return an array of objects representing the chat sessions.
+     * @return array of session tracks
      */
     protected static function get_session_tracks($chatid, $fromtime = 0, $totime = 0) {
-        global $CFG, $DB;
+        global $DB;
 
-        $chat = $DB->get_record('chat', ['id' => $chatid]);
-        $course = $DB->get_record('course', ['id' => $chat->course]);
-        $coursemodule = $DB->get_field('modules', 'id', ['name' => 'chat']);
-        $cm = $DB->get_record('course_modules', ['course' => $course->id, 'module' => $coursemodule, 'instance' => $chat->id]);
-        if (empty($cm)) {
-            // Shirai 20090530.
+        if (!$chat = $DB->get_record('chat', ['id' => $chatid])) {
+            return [];
+        }
+        $cm = get_coursemodule_from_instance('chat', $chat->id, $chat->course, false, IGNORE_MISSING);
+        if (!$cm) {
             mtrace("Missing this chat: Course=".$chat->course."/ ChatID=".$chatid);
             return [];
         }
-        $groupmode = groups_get_activity_groupmode($cm, $course);
+        $groupmode = groups_get_activity_groupmode($cm);
 
-        $fromtimeclause = ($fromtime) ? "AND timestamp >= {$fromtime}" : '';
-        $totimeclause = ($totime) ? "AND timestamp <= {$totime}" : '';
+        $select = 'chatid = ? AND issystem = 0';
+        $params = [$chatid];
+        if ($fromtime) {
+            $select .= ' AND timestamp >= ?';
+            $params[] = $fromtime;
+        }
+        if ($totime) {
+            $select .= ' AND timestamp <= ?';
+            $params[] = $totime;
+        }
+
+        $groupedmessages = [];
+        $messages = $DB->get_recordset_select('chat_messages', $select, $params, 'timestamp DESC');
+        foreach ($messages as $message) {
+            $groupid = ($groupmode == SEPARATEGROUPS) ? $message->groupid : -1;
+            $groupedmessages[$groupid][] = $message;
+        }
+        $messages->close();
+
+        $sessiongap = 5 * 60;
         $tracks = [];
-        $select = " chatid = ? $fromtimeclause $totimeclause ";
-        $messages = $DB->get_records_select('chat_messages', $select, [$chatid], "timestamp DESC");
-        if ($messages) {
-            // Splits discussions against groups.
-            $groupedmessages = [];
-            if ($groupmode != SEPARATEGROUPS) {
-                foreach ($messages as $amessage) {
-                    $groupedmessages[$amessage->groupid][] = $amessage;
-                }
-            } else {
-                $groupedmessages[-1] = &$messages;
-            }
-            $sessiongap = 5 * 60;    // Keep 5 minutes silence means a new session.
-            $sessionend = 0;
-            $sessionstart = 0;
-            $sessionusers = [];
-            $lasttime = time();
-
-            foreach ($groupedmessages as $groupid => $messages) {  // We are walking BACKWARDS through the messages.
-                $messagesleft = count($messages);
-                foreach ($messages as $message) {  // We are walking BACKWARDS through the messages.
-                    $messagesleft --;              // Countdown.
-
-                    if ($message->issystem) {
-                        continue;
-                    }
-
-                    // We are within a session track.
-                    if ((($lasttime - $message->timestamp) < $sessiongap) and $messagesleft) {  // Same session.
-                        if (count($tracks) > 0) {
-                            if ($message->userid) {       // Remember user and count messages.
-                                $tracks[count($tracks) - 1]->sessionusers[$message->userid] = $message->userid;
-                                // Update last track (if exists) record appending content (remember : we go backwards).
-                            }
-                            $tracks[count($tracks) - 1]->content .= ' '.$message->message;
-                            $tracks[count($tracks) - 1]->sessionstart = $message->timestamp;
-                        }
-                    } else {
-                        // We initiate a new session track (backwards).
-                        $track = new StdClass();
-                        $track->sessionend = $message->timestamp;
-                        $track->sessionstart = $message->timestamp;
-                        $track->content = $message->message;
-                        // Reset the accumulator of users.
-                        $track->sessionusers = [];
-                        $track->sessionusers[$message->userid] = $message->userid;
-                        $track->groupid = $groupid;
+        foreach ($groupedmessages as $groupid => $groupmessages) {
+            // We are walking BACKWARDS through the messages.
+            $track = null;
+            foreach ($groupmessages as $message) {
+                if (!$track || ($track->sessionstart - $message->timestamp) >= $sessiongap) {
+                    if ($track) {
                         $tracks[] = $track;
                     }
-                    $lasttime = $message->timestamp;
+                    $track = new StdClass();
+                    $track->sessionend = $message->timestamp;
+                    $track->content = '';
+                    $track->sessionusers = [];
+                    $track->groupid = $groupid;
+                }
+                $track->sessionstart = $message->timestamp;
+                $track->content = $message->message.' '.$track->content;
+                if ($message->userid) {
+                    $track->sessionusers[$message->userid] = $message->userid;
                 }
             }
+            if ($track) {
+                $tracks[] = $track;
+            }
         }
+
         return $tracks;
     }
 
@@ -154,68 +141,43 @@ class chat_document_wrapper extends document_wrapper {
     }
 
     /**
-     * part of search engine API
-     *
+     * Gets one search document per chat session.
+     * @param object $instance a chat record
+     * @return array of searchable documents
      */
     public static function get_content_for_index(&$instance) {
-        global $DB;
+        $cm = get_coursemodule_from_instance('chat', $instance->id, $instance->course, false, IGNORE_MISSING);
+        if (!$cm) {
+            return [];
+        }
+        $context = context_module::instance($cm->id);
 
         $documents = [];
-        $course = $DB->get_record('course', ['id' => $instance->course]);
-        $coursemodule = $DB->get_field('modules', 'id', ['name' => 'chat']);
-        $params = ['course' => $instance->course, 'module' => $coursemodule, 'instance' => $instance->id];
-        $cm = $DB->get_record('course_modules', $params);
-        if ($cm) {
-            $context = context_module::instance($cm->id);
-
-            // Getting records for indexing.
-            $sessiontracks = self::get_session_tracks($instance->id);
-            if ($sessiontracks) {
-                foreach ($sessiontracks as $atrackid => $atrack) {
-                    foreach ($atrack->sessionusers as $auserid) {
-                        $user = $DB->get_record('user', ['id' => $auserid]);
-                        $atrack->authors = ($user) ? fullname($user) : '';
-                        $trackarr = get_object_vars($atrack);
-                        $documents[] = new chat_track_document($trackarr, $instance->id, $cm->id, $instance->course, $atrack->groupid, $context->id);
-                    }
-                }
-            }
-            return $documents;
+        foreach (self::get_session_tracks($instance->id) as $track) {
+            $documents[] = self::build_document($track, $instance, $cm, $context);
         }
-        return [];
+        return $documents;
     }
 
     /**
-     * returns a single data search document based on a chat_session id
-     * chat session id is a text composite identifier made of :
-     * - the chat id
-     * - the timestamp when the session starts
-     * - the timestamp when the session ends
-     * @param id the multipart chat session id
-     * @param itemtype the type of information (session is the only type)
+     * Returns the document of a chat session.
+     * @param string $id <chatid>-<sessionstart>-<sessionend>
+     * @param string $itemtype
+     * @return chat_track_document|null
      */
     public static function single_document($id, $itemtype) {
         global $DB;
 
         list($chatid, $sessionstart, $sessionend) = explode('-', $id);
-        $chat = $DB->get_record('chat', ['id' => $chatid]);
-        $course = $DB->get_record('course', ['id' => $chat->course]);
-        $coursemodule = $DB->get_field('modules', 'id', ['name' => 'chat']);
-        $params = ['course' => $course->id, 'module' => $coursemodule, 'instance' => $chat->id];
-        $cm = $DB->get_record('course_modules', $params);
-        if ($cm) {
-            $context = context_module::instance($cm->id);
-
-            // Should be only one.
-            $tracks = chat_get_session_tracks($chat->id, $sessionstart, $sessionstart);
-            if ($tracks) {
-                $atrack = $tracks[0];
-                $arr = get_object_vars($atrack);
-                $document = new chat_track_document($arr, $chatid, $cm->id, $chat->course, $atrack->groupid, $context->id);
-                return $document;
-            }
+        if (!$chat = $DB->get_record('chat', ['id' => $chatid])) {
+            return null;
         }
-        return null;
+        $cm = get_coursemodule_from_instance('chat', $chat->id, $chat->course, false, IGNORE_MISSING);
+        $tracks = self::get_session_tracks($chat->id, $sessionstart, $sessionend);
+        if (!$cm || !$tracks) {
+            return null;
+        }
+        return self::build_document($tracks[0], $chat, $cm, context_module::instance($cm->id));
     }
 
     /**
@@ -244,50 +206,57 @@ class chat_document_wrapper extends document_wrapper {
      * @return true if access is allowed, false elsewhere
      */
     public static function check_text_access($path, $itemtype, $thisid, $user, $groupid, $contextid) {
-        global $CFG, $DB;
+        global $DB;
 
-        include_once("{$CFG->dirroot}/{$path}/lib.php");
-        $config = get_config('local_search');
-
-        list($chatid, $sessionstart, $sessionend) = explode('-', $thisid);
-        // Get the chat session and all related stuff.
-        $chat = $DB->get_record('chat', ['id' => $chatid]);
-        $context = $DB->get_record('context', ['id' => $contextid]);
-        $cm = $DB->get_record('course_modules', ['id' => $context->instanceid]);
-        if (empty($cm)) {
-            return false; // Shirai 20090530 - MDL19342 - course module might have been delete.
-        }
-
-        if (!$cm->visible && !has_capability('moodle/course:viewhiddenactivities', $context)) {
-            if (!empty($config->access_debug)) {
-                echo "search reject : hidden chat ";
-            }
+        if (!$cm = self::get_visible_cm($contextid, 'chat', $user)) {
             return false;
         }
 
-        // Group consistency check : checks the following situations about groups.
-        // Trap if user is not same group and groups are separated.
-        $course = $DB->get_record('course', ['id' => $chat->course]);
-        if ((groups_get_activity_groupmode($cm, $course) == SEPARATEGROUPS) &&
-                !ismember($groupid) && !has_capability('moodle/site:accessallgroups', $context)) {
-            if (!empty($config->access_debug)) {
-                echo "search reject : chat element is in separated group ";
-            }
+        // The document identifier is <chatid>-<sessionstart>-<sessionend>.
+        $parts = explode('-', $thisid);
+        if ($parts[0] != $cm->instance || !$DB->record_exists('chat', ['id' => $cm->instance])) {
             return false;
         }
 
-        /*
-         * ownership check : checks the following situations about user
-         * trap if user is not owner and has cannot see other's entries
-         */
-        // TODO : typically may be stored into indexing cache.
-        if (!has_capability('mod/chat:readlog', $context)) {
-            if (!empty($config->access_debug)) {
-                echo "search reject : cannot read past sessions ";
-            }
+        if (!has_capability('mod/chat:readlog', $cm->context, $user->id)) {
             return false;
+        }
+
+        // In separate groups mode, only sessions of the user own groups are visible.
+        if (
+            groups_get_activity_groupmode($cm) == SEPARATEGROUPS &&
+            !has_capability('moodle/site:accessallgroups', $cm->context, $user->id)
+        ) {
+            return $groupid > 0 && groups_is_member($groupid, $user->id);
         }
 
         return true;
+    }
+
+    /**
+     * Builds the document of a session track.
+     * @param object $track the session track
+     * @param object $chat the chat record
+     * @param object $cm the course module
+     * @param \context $context the module context
+     * @return chat_track_document
+     */
+    protected static function build_document($track, $chat, $cm, $context) {
+        global $DB;
+
+        static $authors = [];
+
+        $names = [];
+        foreach ($track->sessionusers as $userid) {
+            if (!isset($authors[$userid])) {
+                $user = $DB->get_record('user', ['id' => $userid]);
+                $authors[$userid] = $user ? fullname($user) : '';
+            }
+            $names[] = $authors[$userid];
+        }
+        $track->authors = implode(', ', array_filter($names));
+
+        $vars = get_object_vars($track);
+        return new chat_track_document($vars, $chat->id, $cm->id, $chat->course, $track->groupid, $context->id);
     }
 }

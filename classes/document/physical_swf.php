@@ -51,7 +51,7 @@ function get_text_for_indexing_swf($physicalfilepath) {
     $moodleroot = ($config->usemoodleroot) ? "{$CFG->dirroot}/local/search/" : '';
 
     // Just call pdftotext over stdout and capture the output.
-    if (!empty($config->pdf_to_text_cmd)) {
+    if (!empty($config->swf_to_text_cmd)) {
         $command = trim($config->swf_to_text_cmd);
         if (!file_exists("{$moodleroot}{$command}")) {
             mtrace('Error with swf to text converter command : executable not found as '.$moodleroot.$command);

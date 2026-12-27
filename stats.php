@@ -45,7 +45,7 @@ if ($CFG->forcelogin) {
 }
 
 if (empty($config->enable)) {
-    print_error('globalsearchdisabled', 'local_search');
+    throw new moodle_exception('globalsearchdisabled', 'local_search');
 }
 
 // Check for php5, but don't die yet.
@@ -153,11 +153,12 @@ $table->cellpadding = 5;
 $table->cellspacing = 0;
 $table->width = '500';
 
-$table->data[] = ["<strong>{$databasestr}</strong>", "<em><strong>{$CFG->prefix}".SEARCH_DATABASE_TABLE.'</strong></em>'];
-
 // Add extra fields if we're admin.
 
 if (has_capability('moodle/site:config', context_system::instance())) {
+
+    // Technical information is only disclosed to administrators.
+    $table->data[] = ["<strong>{$databasestr}</strong>", "<em><strong>{$CFG->prefix}".SEARCH_DATABASE_TABLE.'</strong></em>'];
 
     // Don't want to confuse users if the two totals don't match (hint: they should).
     $table->data[] = [$documentsinindexstr, $indexinfo->indexcount];

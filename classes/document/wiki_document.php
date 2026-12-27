@@ -55,7 +55,6 @@ require_once($CFG->dirroot.'/mod/wiki/locallib.php');
 class wiki_document extends document {
 
     public function __construct(&$page, $wikiid, $courseid, $groupid, $userid, $contextid) {
-        global $DB;
 
         // Generic information; required.
         $doc = new StdClass;
@@ -68,14 +67,13 @@ class wiki_document extends document {
         $doc->date      = $page['timemodified'];
         // Remove '(ip.ip.ip.ip)' from wiki author field.
         // Remove '(ip.ip.ip.ip)' from data record author field.
-        $user = $DB->get_record('user', ['id' => $page['userid']]);
-        $doc->author = (isset($user)) ? $user->firstname.' '.$user->lastname : '';
+        $doc->author = self::get_author_name($page['userid']);
         $doc->contents  = $page['cachedcontent'];
-        $doc->url       = wiki_document_wrapper::make_link($wikiid, $page['title'], $page['version']);
+        $doc->url       = wiki_document_wrapper::make_link($page['id']);
 
         // Module specific information; optional.
         $data = new StdClass;
-        $data->version  = $page['version'];
+        $data->version  = $page['version'] ?? 0;
         $data->wiki     = $wikiid;
 
         // Construct the parent class.

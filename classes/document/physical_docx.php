@@ -58,13 +58,13 @@ function get_text_for_indexing_docx($physicalfilepath) {
             mtrace('Error with MSWord to text converter command : executable not found at '.$moodleroot.$config->docx_to_text_cmd);
         } else {
 
-            $command = trim($config->word_to_text_cmd);
+            $command = trim($config->docx_to_text_cmd);
             if ($CFG->ostype == 'WINDOWS') {
                 $command = str_replace('/', '\\', $command);
                 $physicalfilepath = str_replace('/', '\\', $physicalfilepath);
             }
-            $textconvertercmd = "{$moodleroot}{$command} $physicalfilepath";
-            if ($config->docx_to_text_env) {
+            $textconvertercmd = "{$moodleroot}{$command} ".escapeshellarg($physicalfilepath);
+            if (!empty($config->docx_to_text_env)) {
                 putenv($config->docx_to_text_env);
             }
             mtrace("Executing : $textconvertercmd");

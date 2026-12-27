@@ -57,7 +57,7 @@ class IndexInfo {
         $config = get_config('local_search');
 
         try {
-            $testindex = new Zend_Search_Lucene($this->path, false);
+            $testindex = Zend_Search_Lucene::open($this->path);
             $validindex = true;
         } catch (Exception $e) {
             $validindex = false;
@@ -68,7 +68,7 @@ class IndexInfo {
             $this->size = display_size(get_directory_size($this->path));
             $indexdir = get_directory_list($this->path, '', false, false);
             $this->filecount = count($indexdir);
-            $this->indexcount = $testindex->count();
+            $this->indexcount = $testindex->numDocs();
         } else {
             $this->size = 0;
             $this->filecount = 0;
@@ -190,12 +190,13 @@ class IndexDBControl {
         $doc->doctype   = $document->doctype;
         $doc->docid     = $document->docid;
         $doc->itemtype  = $document->itemtype;
-        $doc->title     = $document->title;
-        $doc->url       = ''.$document->url;
+        // Over long values must not stop the whole indexing.
+        $doc->title     = core_text::substr((string)$document->title, 0, 255);
+        $doc->url       = core_text::substr((string)$document->url, 0, 255);
         $doc->updated   = time();
-        $doc->docdate   = $document->date;
-        $doc->courseid  = $document->course_id;
-        $doc->groupid   = $document->group_id;
+        $doc->docdate   = max(0, (int)$document->date);
+        $doc->courseid  = max(0, (int)$document->course_id);
+        $doc->groupid   = (int)$document->group_id;
 
         if ($doc->groupid < 0) {
             $doc->groupid = 0;
@@ -205,9 +206,8 @@ class IndexDBControl {
         try {
             $id = $DB->insert_record(SEARCH_DATABASE_TABLE, $doc);
         } catch (dml_write_exception $ex) {
-            echo "Exception in table : ".SEARCH_DATABASE_TABLE;
-            print_object($doc);
-            throw new moodle_exception("In table : ".SEARCH_DATABASE_TABLE);
+            $message = SEARCH_DATABASE_TABLE.' : '.$doc->doctype.' '.$doc->docid.' : '.$ex->error;
+            throw new moodle_exception('generalexceptionmessage', 'error', '', $message);
         }
 
         return $id;

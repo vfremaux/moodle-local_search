@@ -90,18 +90,11 @@ echo('Config check : playing for '.$CFG->wwwroot."\n");
 require_once($CFG->dirroot.'/lib/cronlib.php');
 require_once($CFG->dirroot.'/local/search/lib.php');
 
+$indexer = new \local_search\indexer(!empty($options['break-on-error']));
 if (!empty($options['reset'])) {
-    if (empty($options['doctype'])) {
-        mtrace('Deleting old index entries.');
-        $DB->delete_records(SEARCH_DATABASE_TABLE);
-    } else {
-        mtrace('Deleting old index entries of type '.$options['doctype'].'.');
-        $DB->delete_records(SEARCH_DATABASE_TABLE, ['doctype' => $options['doctype']]);
-    }
+    $done = $indexer->rebuild($options['doctype'] ?: null);
+} else {
+    $done = $indexer->update($options['doctype'] ?: null);
 }
 
-// Need to bring to deep in engine code.
-global $BREAKONERROR;
-$BREAKONERROR = $options['break-on-error'];
-
-search_update($options['doctype']);
+exit($done ? 0 : 1);

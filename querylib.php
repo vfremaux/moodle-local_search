@@ -44,117 +44,6 @@ class SearchResult {
 }
 
 /**
- * split this into Cache class and extend to SearchCache?
- */
-class SearchCache {
-
-    private $mode;
-
-    private $valid;
-
-    // Foresees other caching locations.
-    public function __construct($mode = 'session') {
-        $acceptedmodes = array('session');
-
-        if (in_array($mode, $acceptedmodes)) {
-            $this->mode = $mode;
-        } else {
-            $this->mode = 'session';
-        }
-
-        $this->valid = true;
-    }
-
-    /**
-     * returns the search cache status
-     * @return boolean
-     */
-    public function can_cache() {
-        return $this->valid;
-    }
-
-    /**
-     *
-     *
-     */
-    public function cache($id = false, $object = false) {
-
-        // See if there was a previous query.
-        $lastterm = $this->fetch('search_last_term');
-
-        // If this query is different from the last, clear out the last one.
-        if ($id != false && $lastterm != $id) {
-            $this->clear($lastterm);
-        }
-
-        // Store the new query if id and object are passed in.
-        if ($object && $id) {
-            $this->store('search_last_term', $id);
-            $this->store($id, $object);
-            return true;
-            // Otherwise return the stored results.
-        } else if ($id && $this->exists($id)) {
-            return $this->fetch($id);
-        }
-    }
-
-    /**
-     * do key exist in cache ?
-     * @param id the object key
-     * @return boolean
-     */
-    private function exists($id) {
-        switch ($this->mode) {
-            case 'session' : {
-                return isset($_SESSION[$id]);
-            }
-        }
-    }
-
-    /**
-     * clears a cached object in cache
-     * @param the object key to clear
-     * @return void
-     */
-    private function clear($id) {
-        switch ($this->mode) {
-            case 'session': {
-                unset($_SESSION[$id]);
-                return;
-            }
-        }
-    }
-
-    /**
-     * fetches a cached object
-     * @param id the object identifier
-     * @return the object cached
-     */
-    private function fetch($id) {
-        switch ($this->mode) {
-            case 'session': {
-                return ($this->exists($id)) ? unserialize($_SESSION[$id]) : false;
-            }
-        }
-    }
-
-    /**
-     * put an object in cache
-     * @param id the key for that object
-     * @param object the object to cache as a serialized value
-     * @return void
-     */
-    private function store($id, $object) {
-        switch ($this->mode) {
-            case 'session': {
-                $_SESSION[$id] = serialize($object);
-                return;
-            }
-        }
-    }
-}
-
-/**
  * Represents a single query with results
  *
  */
@@ -167,8 +56,10 @@ class SearchQuery {
             $validquery,
             $validindex,
             $results,
-            $resultsperpage,
-            $totalresults;
+            $results_per_page,
+            $total_results = 0,
+            $queryerror = '',
+            $courseaccess = [];
 
     /**
      * constructor records query parameters
@@ -178,7 +69,7 @@ class SearchQuery {
         global $CFG;
 
         $this->term       = $term;
-        $this->pagenumber = $page;
+        $this->pagenumber = max(1, (int)$page);
         $this->cache      = $cache;
         $this->validquery = true;
         $this->validindex = true;
@@ -187,7 +78,7 @@ class SearchQuery {
         $indexpath = SEARCH_INDEX_PATH;
 
         try {
-            $this->index = new Zend_Search_Lucene($indexpath, false);
+            $this->index = Zend_Search_Lucene::open($indexpath);
         } catch (Exception $e) {
             $this->validindex = false;
             return;
@@ -239,77 +130,95 @@ class SearchQuery {
     private function process_results($all = false) {
         global $USER;
 
-        $term = $this->term;
-        $page = optional_param('page', 1, PARAM_INT);
+        $page = $this->pagenumber;
+        $perpage = $this->results_per_page;
 
-        $searchstring = $term;
-        $hits = $this->index->find($searchstring);
+        try {
+            $hits = $this->index->find($this->term);
+        } catch (Zend_Search_Lucene_Exception $e) {
+            // Syntax error in the user query (unbalanced parenthesis, misplaced wildcard...) or unreadable index.
+            $this->validquery = false;
+            $this->queryerror = $e->getMessage();
+            $this->total_results = 0;
+            return [];
+        }
 
         $hitcount = count($hits);
         $this->total_results = $hitcount;
 
         if ($hitcount == 0) {
-            return array();
+            return [];
         }
 
-        $resultdoc = new SearchResult();
-        $resultdocs = array();
+        $resultdocs = [];
         $searchables = search_collect_searchables(false, false);
 
-        $realindex = 0;
+        /*
+         * Only the accessible hits are counted. Hits rejected by the access check do not consume
+         * any place in the pages. We stop as soon as the requested page is filled; the hits
+         * that were not checked yet are counted as potentially accessible in the total.
+         */
+        $visible = 0;
+        $checked = 0;
+        $firstvisible = ($page - 1) * $perpage;
+        $lastvisible = $page * $perpage;
 
-        for ($i = 0; $i < min($hitcount, ($page) * $this->results_per_page); $i++) {
-            $hit = $hits[$i];
-
-            // Check permissions on each result.
-            if ($this->can_display($USER, $hit->docid, $hit->doctype, $hit->course_id, $hit->group_id, $hit->path,
-                                   $hit->itemtype, $hit->context_id, $searchables )) {
-                if ($i >= ($page - 1) * $this->results_per_page) {
-                    $resultdoc = new StdClass;
-                    $resultdoc->number  = $realindex;
-                    $resultdoc->url     = $hit->url;
-                    $resultdoc->title   = $hit->title;
-                    $resultdoc->score   = $hit->score;
-                    $resultdoc->doctype = $hit->doctype;
-                    $resultdoc->author  = $hit->author;
-                    $resultdoc->courseid = $hit->course_id;
-                    $resultdoc->userid  = $hit->user_id;
-
-                    // And store it.
-                    $resultdocs[] = clone($resultdoc);
-                }
-                $realindex++;
-            } else {
-                // Lowers total_results one unit.
-                $this->total_results--;
+        foreach ($hits as $hit) {
+            if ($visible >= $lastvisible) {
+                break;
             }
+            $checked++;
+
+            try {
+                $allowed = $this->can_display($USER, $hit->docid, $hit->doctype, $hit->course_id, $hit->group_id,
+                                              $hit->path, $hit->itemtype, $hit->context_id, $searchables);
+            } catch (Throwable $e) {
+                // Stale or inconsistent index entry : never let one document break the whole result page.
+                debugging('Search access check failed for document '.$hit->docid.' : '.$e->getMessage(), DEBUG_DEVELOPER);
+                $allowed = false;
+            }
+
+            if (!$allowed) {
+                continue;
+            }
+
+            if ($visible >= $firstvisible) {
+                $resultdoc = new StdClass;
+                $resultdoc->number  = $visible;
+                $resultdoc->url     = $hit->url;
+                $resultdoc->title   = $hit->title;
+                $resultdoc->score   = $hit->score;
+                $resultdoc->doctype = $hit->doctype;
+                $resultdoc->author  = $hit->author;
+                $resultdoc->courseid = $hit->course_id;
+                $resultdoc->userid  = $hit->user_id;
+                $resultdocs[] = $resultdoc;
+            }
+            $visible++;
         }
 
-        $totalpages = ceil($this->total_results / $this->results_per_page);
+        // Accessible hits found + hits not checked yet.
+        $this->total_results = $visible + ($hitcount - $checked);
 
         return $resultdocs;
     }
 
     /**
-     * get results of a search query using a caching strategy if available
+     * Gets the error message of the last query, if the query could not be run.
+     * @return string
+     */
+    public function get_error() {
+        return $this->queryerror;
+    }
+
+    /**
+     * get results of a search query.
+     * Results are permission filtered per user and per page, so they must never be shared through a cache keyed
+     * on the query term only (the former session based SearchCache has been removed for that reason).
      * @return the result documents as an array of search objects
      */
     private function get_results() {
-        $cache = new SearchCache();
-
-        if ($this->cache && $cache->can_cache()) {
-            if (!($resultdocs = $cache->cache($this->term))) {
-                $resultdocs = $this->process_results();
-                // Cache the results so we don't have to compute this on every page-load.
-                $cache->cache($this->term, $resultdocs);
-            } else {
-                // There was something in the cache, so we're using that to save time.
-                assert(1);
-            }
-        } else {
-            $resultdocs = $this->process_results();
-        }
-        return $resultdocs;
+        return $this->process_results();
     }
 
     /**
@@ -319,7 +228,7 @@ class SearchQuery {
     public function page_numbers() {
 
         $pages = $this->total_pages();
-        $query = htmlentities($this->term, ENT_NOQUOTES, 'utf-8');
+        $query = $this->term;
         $page = $this->pagenumber;
         $next = get_string('next', 'local_search');
         $back = get_string('back', 'local_search');
@@ -393,21 +302,23 @@ class SearchQuery {
            return true;
        }
 
-        // First check course compatibility against user : enrolled users to that course can see.
-        $mycourses = enrol_get_my_courses();
-        $unenroled = !in_array($courseid, array_keys($mycourses));
-
-        // If guests are allowed, logged guest can see.
-        $isallowedguest = (isguestuser()) ? $DB->get_field('course', 'guest', array('id' => $courseid)) : false;
-
-        if ($unenroled && !$isallowedguest) {
+        // The context holding the information must still exist (module, course or user deleted since indexing).
+        if (!empty($contextid) && !context::instance_by_id($contextid, IGNORE_MISSING)) {
             return false;
         }
 
-        // If user is enrolled or is allowed user and course is hidden, can he see it ?
-        $visibility = $DB->get_field('course', 'visible', array('id' => $courseid));
-        if ($visibility <= 0) {
-            if (!has_capability('moodle/course:viewhiddencourses', context_course::instance($courseid))) {
+        /*
+         * Site level information (users, blogs...) is not attached to any course : the course checks
+         * do not apply and the document wrapper is entirely responsible of the access control.
+         */
+        if (!empty($courseid) && $courseid != SITEID) {
+            if (!isset($this->courseaccess[$courseid])) {
+                // A course deleted since indexing is not accessible.
+                $course = $DB->get_record('course', ['id' => $courseid]);
+                // Standard course access rules : visibility, enrolment, role based viewing and guest access.
+                $this->courseaccess[$courseid] = $course && can_access_course($course, null, '', true);
+            }
+            if (!$this->courseaccess[$courseid]) {
                 return false;
             }
         }
@@ -426,7 +337,8 @@ class SearchQuery {
             return $wrapperclass::check_text_access($path, $itemtype, $thisid, $user, $groupid, $contextid);
         }
 
-        return true;
+        // No wrapper : the access cannot be verified, so it is denied.
+        return false;
     }
 
     /**

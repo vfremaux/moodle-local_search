@@ -82,7 +82,7 @@ function get_text_for_indexing_ppt($physicalfilepath) {
     $indextext = preg_replace('/\x0A/', "\n", $indextext); // Some quotes.
 
     if (!empty($config->limit_index_body)) {
-        $indextext = shorten_text($text, $config->limit_index_body);
+        $indextext = shorten_text($indextext, $config->limit_index_body);
     }
 
     $indextext = mb_convert_encoding($indextext, 'UTF-8', 'auto'); // Shirai 20090530 - MDL19342.

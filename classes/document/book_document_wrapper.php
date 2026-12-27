@@ -40,24 +40,17 @@ use context_module;
  */
 class book_document_wrapper extends document_wrapper {
     /**
-     * constructs valid access links to information
-     * @param entry_id the id of the book entry
-     * @return a full featured link element as a string
+     * Constructs a link to a book chapter.
+     * @param int $instanceid the book id
+     * @param int $contextid
+     * @return moodle_url
      */
     public static function make_link($instanceid, $contextid = null) {
-
-        // Get an additional subentity id dynamically.
         $extravars = func_get_args();
         array_shift($extravars);
-        $entryid = array_shift($extravars);
+        $chapterid = array_shift($extravars);
 
-        /*
-         * TOO LONG URL
-         * Suggestion : bounce on popup within the glossarie's showentry page
-         * preserve glossary pop-up, be careful where you place your ' and "s
-         * this function is meant to return a url that is placed between href='[url here]'
-         */
-        return new moodle_url('/mod/book/showentry.php', ['chapterid' => $entryid, 'bid' => $instanceid]);
+        return new moodle_url('/mod/book/view.php', ['b' => $instanceid, 'chapterid' => $chapterid]);
     }
 
     /**
@@ -72,52 +65,45 @@ class book_document_wrapper extends document_wrapper {
     }
 
     /**
-     * part of search engine API
-     * @book a glossary instance
-     * @return an array of searchable documents
+     * Gets the documents of all chapters of a book.
+     * @param object $instance a book record
+     * @return array of searchable documents
      */
     public static function get_content_for_index(&$instance) {
         global $DB;
 
-        // Get context.
-        $coursemodule = $DB->get_field('modules', 'id', ['name' => 'book']);
-        $params = ['course' => $instance->course, 'module' => $coursemodule, 'instance' => $instance->id];
-        $cm = $DB->get_record('course_modules', $params);
+        $cm = get_coursemodule_from_instance('book', $instance->id, $instance->course, false, IGNORE_MISSING);
+        if (!$cm) {
+            return [];
+        }
         $context = context_module::instance($cm->id);
 
         $documents = [];
-
-        // Index entries.
-        $entries = $DB->get_records('book_chapters', ['bookid' => $instance->id]);
-        if ($entries) {
-            foreach ($entries as $entry) {
-                if (strlen($entry->content) > 0) {
-                    $arr = get_object_vars($entry);
-                    $documents[] = new book_page_document($arr, $instance->course, $context->id);
-                }
-            }
+        foreach ($DB->get_records('book_chapters', ['bookid' => $instance->id]) as $chapter) {
+            $vars = get_object_vars($chapter);
+            $documents[] = new book_page_document($vars, $instance->course, $context->id);
         }
-
         return $documents;
     }
 
     /**
-     * part of search engine API
-     * @param id the book entry identifier
-     * @itemtype the type of information
-     * @return a single search document based on a glossary entry
+     * Returns the document of a book chapter.
+     * @param int $id the chapter id
+     * @param string $itemtype
+     * @return book_page_document|null
      */
     public static function single_document($id, $itemtype) {
         global $DB;
 
-        $entry = $DB->get_record('book_chapters', ['id' => $id]);
-        $bookcourse = $DB->get_field('book', 'course', ['id' => $entry->bookid]);
-        $coursemodule = $DB->get_field('modules', 'id', ['name' => 'book']);
-        $params = ['course' => $bookcourse, 'module' => $coursemodule, 'instance' => $entry->bookid];
-        $cm = $DB->get_record('course_modules', $params);
-        $context = context_module::instance($cm->id);
-        $vars = get_object_vars($entry);
-        return new book_page_document($vars, $bookcourse, $context->id);
+        if (!$chapter = $DB->get_record('book_chapters', ['id' => $id])) {
+            return null;
+        }
+        $cm = get_coursemodule_from_instance('book', $chapter->bookid, 0, false, IGNORE_MISSING);
+        if (!$cm) {
+            return null;
+        }
+        $vars = get_object_vars($chapter);
+        return new book_page_document($vars, $cm->course, context_module::instance($cm->id)->id);
     }
 
     /**
@@ -150,15 +136,16 @@ class book_document_wrapper extends document_wrapper {
     public static function check_text_access($path, $itemtype, $thisid, $user, $groupid, $contextid) {
         global $DB;
 
-        // Get the glossary object and all related stuff.
-        $entry = $DB->get_record('glossary_entries', ['id' => $thisid]);
-        $context = $DB->get_record('context', ['id' => $contextid]);
-        $cm = $DB->get_record('course_modules', ['id' => $context->instanceid]);
-
-        if (!$cm->visible && !has_capability('moodle/course:viewhiddenactivities', $context)) {
+        if (!$cm = self::get_visible_cm($contextid, 'book', $user)) {
             return false;
         }
 
-        return true;
+        // The chapter must still exist and belong to this book.
+        $chapter = $DB->get_record('book_chapters', ['id' => $thisid, 'bookid' => $cm->instance]);
+        if (!$chapter) {
+            return false;
+        }
+
+        return !$chapter->hidden || has_capability('mod/book:viewhiddenchapters', $cm->context, $user->id);
     }
 }

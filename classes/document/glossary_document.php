@@ -50,7 +50,6 @@ class glossary_document extends document {
      *
      */
     public function __construct(&$entry, $courseid, $contextid) {
-        global $DB;
 
         // Generic information; required.
         $doc = new StdClass;
@@ -62,10 +61,7 @@ class glossary_document extends document {
         $doc->title     = $entry['concept'];
         $doc->date      = $entry['timecreated'];
 
-        if ($entry['userid']) {
-            $user = $DB->get_record('user', ['id' => $entry['userid']]);
-        }
-        $doc->author    = ($user ) ? $user->firstname.' '.$user->lastname : '';
+        $doc->author    = self::get_author_name($entry['userid']);
         $doc->contents  = strip_tags($entry['definition']);
         $doc->url       = glossary_document_wrapper::make_link($entry['id']);
 

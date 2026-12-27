@@ -81,54 +81,48 @@ class lesson_document_wrapper extends document_wrapper {
     }
 
     /**
-     * search standard API
-     * @param object $lesson a lesson instance (by ref)
-     * @return an array of searchable documents
+     * Gets the documents of the pages of a lesson.
+     * @param object $instance a lesson record
+     * @return array of searchable documents
      */
     public static function get_content_for_index(&$instance) {
         global $DB;
 
-        $documents = [];
         if (!$instance) {
-            return $documents;
+            return [];
         }
-
-        $pages = $DB->get_records('lesson_pages', ['lessonid' => $instance->id]);
-        if ($pages) {
-            $coursemodule = $DB->get_field('modules', 'id', ['name' => 'lesson']);
-            $params = ['course' => $instance->course, 'module' => $coursemodule, 'instance' => $instance->id];
-            $cm = $DB->get_record('course_modules', $params);
-            $context = context_module::instance($cm->id);
-            foreach ($pages as $apage) {
-                $arr = get_object_vars($apage);
-                $documents[] = new lesson_document($arr, $cm->id, $instance->course, 'page', $context->id);
-            }
+        $cm = get_coursemodule_from_instance('lesson', $instance->id, $instance->course, false, IGNORE_MISSING);
+        if (!$cm) {
+            return [];
         }
+        $context = context_module::instance($cm->id);
 
+        $documents = [];
+        foreach ($DB->get_records('lesson_pages', ['lessonid' => $instance->id]) as $page) {
+            $vars = get_object_vars($page);
+            $documents[] = new lesson_document($vars, $cm->id, $instance->course, 'page', $context->id);
+        }
         return $documents;
     }
 
     /**
-     * returns a single lesson search document based on a lesson page id
-     * @param int $id an id for a single information item
-     * @param string $itemtype the type of information
+     * Returns the document of a lesson page.
+     * @param int $id the lesson page id
+     * @param string $itemtype
+     * @return lesson_document|null
      */
     public static function single_document($id, $itemtype) {
         global $DB;
 
-        // Only page is known yet.
-        $page = $DB->get_record('lesson_pages', ['id' => $id]);
-        $lesson = $DB->get_record('lesson', ['id' => $page->lessonid]);
-        $coursemodule = $DB->get_field('modules', 'id', ['name' => 'lesson']);
-        $params = ['course' => $lesson->course, 'module' => $coursemodule, 'instance' => $page->lessonid];
-        $cm = $DB->get_record('course_modules', $params);
-        if ($cm) {
-            $context = context_module::instance($cm->id);
-            $lesson->groupid = 0;
-            $arr = get_object_vars($page);
-            return new lesson_document($arr, $cm->id, $lesson->course, $itemtype, $context->id);
+        if (!$page = $DB->get_record('lesson_pages', ['id' => $id])) {
+            return null;
         }
-        return null;
+        $cm = get_coursemodule_from_instance('lesson', $page->lessonid, 0, false, IGNORE_MISSING);
+        if (!$cm) {
+            return null;
+        }
+        $vars = get_object_vars($page);
+        return new lesson_document($vars, $cm->id, $cm->course, $itemtype, context_module::instance($cm->id)->id);
     }
 
     /**
@@ -161,60 +155,38 @@ class lesson_document_wrapper extends document_wrapper {
      * @return true if access is allowed, false elsewhere
      */
     public static function check_text_access($path, $itemtype, $thisid, $user, $groupid, $contextid) {
-        global $CFG, $USER, $DB;
+        global $DB;
 
-        include_once("{$CFG->dirroot}/{$path}/lib.php");
-
-        // Get the lesson page.
-        $page = $DB->get_record('lesson_pages', ['id' => $thisid]);
-        $lesson = $DB->get_record('lesson', ['id' => $page->lessonid]);
-        $context = $DB->get_record('context', ['id' => $contextid]);
-        $cm = $DB->get_record('course_modules', ['id' => $context->instanceid]);
-        if (empty($cm)) {
-            return false; // Shirai 20093005 - MDL19342 - course module might have been delete.
-        }
-
-        if (!$cm->visible and !has_capability('moodle/course:viewhiddenactivities', $context)) {
-            if (!empty($CFG->search_access_debug)) {
-                echo "search reject : hidden lesson ";
-            }
+        if (!$cm = self::get_visible_cm($contextid, 'lesson', $user)) {
             return false;
         }
 
-        $lessonsuperuser = has_capability('mod/lesson:edit', $context) || has_capability('mod/lesson:manage', $context);
-        // Approval check : entries should be approved for being viewed, or belongs to the user.
-        if (time() < $lesson->available && !$lessonsuperuser) {
-            if (!empty($CFG->search_access_debug)) {
-                echo "search reject : lesson is not available ";
-            }
+        $page = $DB->get_record('lesson_pages', ['id' => $thisid, 'lessonid' => $cm->instance]);
+        $lesson = $DB->get_record('lesson', ['id' => $cm->instance]);
+        if (!$page || !$lesson) {
             return false;
         }
 
-        if ($lesson->usepassword && !$lessonsuperuser) {
-            if (!empty($CFG->search_access_debug)) {
-                echo "search reject : password required, cannot output in searches ";
-            }
+        if (
+            has_capability('mod/lesson:edit', $cm->context, $user->id) ||
+            has_capability('mod/lesson:manage', $cm->context, $user->id)
+        ) {
+            return true;
+        }
+
+        // Lesson not yet open, or protected by a password that cannot be asked in search results.
+        if (time() < $lesson->available || $lesson->usepassword) {
             return false;
         }
 
-        // The user have it seen yet ? did he tried one time at least.
-        $params = ['lessonid' => $lesson->id, 'pageid' => $page->id, 'userid' => $USER->id];
-        $attempt = $DB->get_record('lesson_attempts', $params);
-        if (!$attempt && !$lessonsuperuser) {
-            if (!empty($CFG->search_access_debug)) {
-                echo "search reject : never tried this lesson ";
-            }
+        // The user must have tried the page at least once.
+        $params = ['lessonid' => $lesson->id, 'pageid' => $page->id, 'userid' => $user->id];
+        if (!$DB->record_exists('lesson_attempts', $params)) {
             return false;
         }
 
-        if ($attempt && !$attempt->correct && !$lessonsuperuser && !$lesson->retake) {
-            if (!empty($CFG->search_access_debug)) {
-                echo "search reject : one try only, still not good ";
-            }
-            return false;
-        }
-
-        return true;
+        // With only one try allowed, the page is only shown if it has been correctly answered.
+        return $lesson->retake || $DB->record_exists('lesson_attempts', $params + ['correct' => 1]);
     }
 
 }

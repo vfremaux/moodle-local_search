@@ -49,7 +49,6 @@ class glossary_comment_document extends document {
      * document constructor
      */
     public function __construct(&$entry, $courseid, $contextid) {
-        global $DB;
 
         // Generic information; required.
         $doc = new StdClass();
@@ -61,10 +60,7 @@ class glossary_comment_document extends document {
         $doc->title     = get_string('commenton', 'search').' '.$entry['concept'];
         $doc->date      = $entry['timemodified'];
 
-        if ($entry['userid']) {
-            $user = $DB->get_record('user', ['id' => $entry['userid']]);
-        }
-        $doc->author    = ($user) ? fullname($user) : '';
+        $doc->author    = self::get_author_name($entry['userid']);
         $doc->contents  = strip_tags($entry['content']);
         $doc->url       = glossary_document_wrapper::make_link($entry['entryid']);
 

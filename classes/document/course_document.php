@@ -66,6 +66,7 @@ class course_document extends document {
         $doc->author = '';
 
         if (!empty($courseobj->teachers)) {
+            $teachersstrs = [];
             foreach ($courseobj->teachers as $t) {
                 $teachersstrs[] = $t->firstname.' '.$t->lastname;
             }
@@ -80,6 +81,7 @@ class course_document extends document {
         $data = new StdClass();
         $data->graders = '';
         if (!empty($courseobj->graders)) {
+            $gradersstrs = [];
             foreach ($courseobj->graders as $g) {
                 $gradersstrs[] = $g->firstname.' '.$g->lastname;
             }

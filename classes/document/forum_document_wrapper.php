@@ -33,6 +33,7 @@
  */
 namespace local_search\document;
 
+use context;
 use context_course;
 use context_module;
 use context_system;
@@ -73,184 +74,80 @@ class forum_document_wrapper extends document_wrapper {
     }
 
     /**
-     * search standard API
-     * @param forum a forum instance
-     * @return an array of searchable documents
+     * Gets the search documents of all the posts of a forum, whatever their depth in the discussions.
+     * Documents are generated one at a time to limit the memory use.
+     * @param object $forum a forum record
+     * @return \Generator of searchable documents
      */
     public static function get_content_for_index(&$forum) {
         global $DB;
 
-        $fs = get_file_storage();
-
-        $documents = [];
-        if (!$forum) {
-            return $documents;
+        $cm = get_coursemodule_from_instance('forum', $forum->id, $forum->course, false, IGNORE_MISSING);
+        if (!$cm) {
+            return;
         }
-
-        $posts = self::get_discussions_fast($forum->id);
-        mtrace("Found ".count($posts)." discussions to analyse in forum ".$forum->name);
-        if (!$posts) {
-            return $documents;
-        }
-
-        $coursemodule = $DB->get_field('modules', 'id', ['name' => 'forum']);
-        $params = ['course' => $forum->course, 'module' => $coursemodule, 'instance' => $forum->id];
-        $cm = $DB->get_record('course_modules', $params);
         $context = context_module::instance($cm->id);
 
-        foreach ($posts as $apost) {
-            $apost->itemtype = 'head';
-            if ($apost) {
-                if (!empty($apost->message)) {
-                    echo "*";
-                    $vars = get_object_vars($apost);
-                    $documents[] = new forum_document($vars, $forum->id, $forum->course, 'head', $context->id);
-                }
-                if ($children = self::get_child_posts_fast($apost->id, $forum->id)) {
-                    foreach ($children as $achild) {
-                        echo ".";
-                        $achild->itemtype = 'post';
-                        if (strlen($achild->message) > 0) {
-                            $arr = get_object_vars($achild);
-                            $documents[] = new forum_document($arr, $forum->id, $forum->course, 'post', $context->id);
-                        }
-                    }
-                }
-            }
+        $sql = "
+            SELECT
+                p.*,
+                d.groupid
+            FROM
+                {forum_discussions} d
+            JOIN
+                {forum_posts} p
+            ON
+                p.discussion = d.id
+            WHERE
+                d.forum = ? AND
+                p.deleted = 0
+        ";
+        $posts = $DB->get_recordset_sql($sql, [$forum->id]);
+        foreach ($posts as $post) {
+            $itemtype = empty($post->parent) ? 'head' : 'post';
+            $vars = get_object_vars($post);
+            yield new forum_document($vars, $forum->id, $forum->course, $itemtype, $context->id);
         }
-        mtrace("Finished discussion");
-        return $documents;
+        $posts->close();
     }
 
     /**
-     * returns a single forum search document based on a forum entry id
-     * @param id an id for a single information stub
-     * @param itemtype the type of information
+     * Returns a single forum search document based on a forum post id.
+     * @param int $id the post id
+     * @param string $itemtype 'head' or 'post'
+     * @return forum_document|null
      */
     public static function single_document($id, $itemtype) {
         global $DB;
 
         // Both known item types are posts so get them the same way.
-        $post = $DB->get_record('forum_posts', ['id' => $id]);
-        $discussion = $DB->get_record('forum_discussions', ['id' => $post->discussion]);
-        $coursemodule = $DB->get_field('modules', 'id', ['name' => 'forum']);
-        $params = ['course' => $discussion->course, 'module' => $coursemodule, 'instance' => $discussion->forum];
-        $cm = $DB->get_record('course_modules', $params);
-        if ($cm) {
-            $context = context_module::instance($cm->id);
-            $post->groupid = $discussion->groupid;
-            $arr = get_object_vars($post);
-            return new forum_document($arr, $discussion->forum, $discussion->course, $itemtype, $context->id);
+        $post = $DB->get_record('forum_posts', ['id' => $id, 'deleted' => 0]);
+        if (!$post) {
+            return null;
         }
-        return null;
+        if (!$discussion = $DB->get_record('forum_discussions', ['id' => $post->discussion])) {
+            return null;
+        }
+        $cm = get_coursemodule_from_instance('forum', $discussion->forum, $discussion->course, false, IGNORE_MISSING);
+        if (!$cm) {
+            return null;
+        }
+        $post->groupid = $discussion->groupid;
+        $vars = get_object_vars($post);
+        return new forum_document($vars, $discussion->forum, $discussion->course, $itemtype,
+                context_module::instance($cm->id)->id);
     }
 
     /**
-     * returns the var names needed to build a sql query for addition/deletions
-     * [primary id], [table name], [time created field name], [time modified field name]
-     *
+     * Returns the table definitions used for the differential update of the index :
+     * [primary id], [table name], [time created field name], [time modified field name], [itemtype], [restriction]
+     * @return array
      */
     public static function db_names() {
         return [
-            ['id', 'forum_posts', 'created', 'modified', 'head', 'parent = 0'],
-            ['id', 'forum_posts', 'created', 'modified', 'post', 'parent != 0'],
+            ['id', 'forum_posts', 'created', 'modified', 'head', 'parent = 0 AND deleted = 0'],
+            ['id', 'forum_posts', 'created', 'modified', 'post', 'parent <> 0 AND deleted = 0'],
         ];
-    }
-
-    /**
-     * reworked faster version from /mod/forum/lib.php
-     * @param forum_id a forum identifier
-     * @uses CFG, USER
-     * @return an array of posts
-     */
-    public static function get_discussions_fast($forumid) {
-        global $CFG, $USER, $DB;
-
-        $timelimit = '';
-        if (!empty($CFG->forum_enabletimedposts)) {
-            $cm = get_coursemodule_from_instance('forum', $forumid);
-            $context = context_module::instance($cm->id);
-            $isteacher = has_capability('mod/forum:deleteanypost', $context);
-            if (!((has_capability('moodle/site:config', context_system::instance()) &&
-                    !empty($CFG->admineditalways)) || $isteacher)) {
-                $now = time();
-                $timelimit = " AND ((d.timestart = 0 OR d.timestart <= '$now') AND (d.timeend = 0 OR d.timeend > '$now')";
-                if (!empty($USER->id)) {
-                    $timelimit .= " OR d.userid = '$USER->id'";
-                }
-                $timelimit .= ')';
-            }
-        }
-
-        $sql = "
-            SELECT
-                p.id,
-                p.subject,
-                p.discussion,
-                p.message,
-                p.created,
-                d.groupid,
-                p.userid,
-                u.firstname,
-                u.lastname
-            FROM
-                {forum_discussions} d
-            JOIN
-                {forum_posts} p
-            ON
-                p.discussion = d.id
-            JOIN
-                {user} u
-            ON
-                p.userid = u.id
-            WHERE
-                d.forum = ? AND
-                p.parent = 0
-                $timelimit
-            ORDER BY
-                d.timemodified DESC
-        ";
-        return $DB->get_records_sql($sql, [$forumid]);
-    }
-
-    /**
-     * reworked faster version from /mod/forum/lib.php
-     * @param parent the id of the first post within the discussion
-     * @param forum_id the forum identifier
-     * @uses CFG
-     * @return an array of posts
-     */
-    protected static function get_child_posts_fast($parent, $forumid) {
-        global $CFG, $DB;
-
-        $sql = "
-            SELECT
-                p.id,
-                p.subject,
-                p.discussion,
-                p.message,
-                p.created,
-                {$forumid} AS forum,
-                p.userid,
-                d.groupid,
-                u.firstname,
-                u.lastname
-            FROM
-                {forum_discussions} d
-            JOIN
-                {forum_posts} p
-            ON
-                p.discussion = d.id
-            JOIN
-                {user} u
-            ON
-                p.userid = u.id
-            WHERE
-                p.parent = ?
-            ORDER BY
-                p.created ASC
-        ";
-        return $DB->get_records_sql($sql, [$parent]);
     }
 
     /**
@@ -270,46 +167,45 @@ class forum_document_wrapper extends document_wrapper {
      * @return true if access is allowed, false elsewhere
      */
     public static function check_text_access($path, $itemtype, $thisid, $user, $groupid, $contextid) {
-        global $CFG, $USER, $DB;
+        global $CFG, $DB;
 
         $config = get_config('local_search');
 
         include_once("{$CFG->dirroot}/{$path}/lib.php");
 
-        // Get the forum post and all related stuff.
-        $post = $DB->get_record('forum_posts', ['id' => $thisid]);
-        $discussion = $DB->get_record('forum_discussions', ['id' => $post->discussion]);
-        $context = $DB->get_record('context', ['id' => $contextid]);
-        $cm = $DB->get_record('course_modules', ['id' => $context->instanceid]);
-        if (empty($cm)) {
+        // Get the forum post and all related stuff. Index may be out of date : any missing record means no access.
+        if (!$post = $DB->get_record('forum_posts', ['id' => $thisid])) {
+            return false;
+        }
+        if (!$discussion = $DB->get_record('forum_discussions', ['id' => $post->discussion])) {
+            return false;
+        }
+        if (!$forum = $DB->get_record('forum', ['id' => $discussion->forum])) {
+            return false;
+        }
+        $context = context::instance_by_id($contextid, IGNORE_MISSING);
+        if (!$context || $context->contextlevel != CONTEXT_MODULE) {
             return false; // Shirai 20093005 - MDL19342 - course module might have been delete.
         }
+        $cm = get_fast_modinfo($discussion->course)->get_cm($context->instanceid);
+        if (empty($cm)) {
+            return false;
+        }
 
-        if (!$cm->visible and !has_capability('moodle/course:viewhiddenactivities', $context)) {
+        if (!$cm->uservisible) {
             if (!empty($config->access_debug)) {
                 echo "search reject : hidden forum resource ";
             }
             return false;
         }
 
-        // Approval check : entries should be approved for being viewed, or belongs to the user.
-        if (($post->userid != $USER->id) &&
-                !$post->mailed &&
-                        !has_capability('mod/forum:viewhiddentimeposts', $context)) {
+        /*
+         * Delegates to the forum own access policy, so all rules are honored : deleted posts, private replies,
+         * timed discussions, separate groups, Q&A restrictions, etc.
+         */
+        if (!forum_user_can_see_post($forum, $discussion, $post, $user, $cm->get_course_module_record())) {
             if (!empty($config->access_debug)) {
-                echo "search reject : time hidden forum item";
-            }
-            return false;
-        }
-
-        // Group check : entries should be in accessible groups.
-        $course = $DB->get_record('course', ['id' => $discussion->course]);
-        if ($groupid >= 0 &&
-                (groups_get_activity_groupmode($cm) == SEPARATEGROUPS) &&
-                        (groups_is_member($groupid)) &&
-                                !has_capability('mod/forum:viewdiscussionsfromallgroups', $context)) {
-            if (!empty($config->access_debug)) {
-                echo "search reject : separated grouped forum item";
+                echo "search reject : forum post not visible to user ";
             }
             return false;
         }

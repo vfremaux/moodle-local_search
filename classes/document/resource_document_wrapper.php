@@ -50,142 +50,44 @@ class resource_document_wrapper extends document_wrapper {
     }
 
     /**
-     * part of standard API
-     *
+     * Gets the records to index, one at a time.
+     * @return \moodle_recordset
      */
     public static function get_iterator() {
-        /*
-         * trick to leave search indexer functionality intact, but allow
-         * this document to only use the below function to return info
-         * to be searched
-         */
-        return [true];
-    }
-
-    /**
-     * Part of standard API
-     * this function does not need a content iterator, returns all the info itself;
-     * @param notneeded to comply API, remember to fake the iterator array though
-     * @uses CFG
-     * @return an array of searchable documents
-     */
-    public static function get_content_for_index(&$instance) {
         global $DB;
 
-        $config = get_config('local_search');
-
-        // Starting with Moodle native resources.
-        $documents = [];
-        $sql = "
-            SELECT
-                id as trueid,
-                r.*
-            FROM
-                {resource} r
-        ";
-        if ($resources = $DB->get_records_sql($sql)) {
-            foreach ($resources as $aresource) {
-                $coursemodule = $DB->get_field('modules', 'id', ['name' => 'resource']);
-                $params = ['course' => $aresource->course, 'module' => $coursemodule, 'instance' => $aresource->id];
-                $aresource->alltext = '';
-                if ($cm = $DB->get_record('course_modules', $params)) {
-                    $context = context_module::instance($cm->id);
-                    $aresource->id = $cm->id;
-                    $aresource->alltext = '';
-
-                    $fs = get_file_storage();
-                    $hasdocument = !$fs->is_area_empty($context->id, 'mod_resource', 'content', 0, true);
-
-                    if (empty($config->enable_file_indexing) || !$hasdocument) {
-                        // Make a simple document only with DB data.
-                        $vars = get_object_vars($aresource);
-                        $documents[] = new resource_document($vars, $context->id);
-                        mtrace("finished $aresource->name");
-                    } else {
-                        $files = $fs->get_area_files($context->id, 'mod_resource', 'content', 0, true);
-                        $file = array_shift($files);
-                        search_get_physical_file($documents, $file, $aresource, $context->id, '\\local_search\\document\\resource_document');
-                        mtrace("finished physical $aresource->name");
-                    }
-                }
-            }
-        }
-        return $documents;
+        return $DB->get_recordset('resource');
     }
 
     /**
-     * part of standard API.
-     * returns a single resource search document based on a resource_entry id
-     * @param id the id of the accessible document
-     * @return a searchable object or null if failure
+     * Gets the search documents of one resource instance.
+     * @param object $resource a resource record
+     * @return array of searchable documents
+     */
+    public static function get_content_for_index(&$resource) {
+        $document = self::build_document($resource);
+        return $document ? [$document] : [];
+    }
+
+    /**
+     * Returns the search document of a resource.
+     * @param int $id the resource instance id
+     * @param string $itemtype
+     * @return resource_document|null
      */
     public static function single_document($id, $itemtype) {
-        global $DB, $breakonerror;
+        global $DB;
 
-        $config = get_config('local_search');
-
-        // Rewriting with legacy moodle databse API.
-        $sql = "
-            SELECT
-               r.id as trueid,
-               cm.id as id,
-               r.course as course,
-               r.name as name,
-               r.intro as intro,
-               r.timemodified as timemodified
-            FROM
-                {resource} r,
-                {course_modules} cm,
-                {modules} m
-            WHERE
-                cm.instance = r.id AND
-                cm.course = r.course AND
-                cm.module = m.id AND
-                m.name = 'resource' AND
-                r.id = ?
-        ";
-        $resource = $DB->get_record_sql($sql, [$id]);
-
-        if ($resource) {
-            $cm = $DB->get_record('course_modules', ['id' => $resource->id]);
-            $context = context_module::instance($cm->id);
-
-            $fs = get_file_storage();
-
-            $hasdocument = !$fs->is_area_empty($context->id, 'mod_resource', 'content', 0, true);
-            $documents = []; // Foo array.
-
-            if ($hasdocument && ($config->enable_file_indexing ?? false)) {
-                $files = $fs->get_area_files($context->id, 'mod_resource', 'content', 0, true);
-                $file = array_shift($files);
-                $void = [];
-                $document = search_get_physical_file($void, $file, $resource, $context->id, '\\local_search\\document\\resource_document', true);
-                if (!$document) {
-                    mtrace("Warning : this document \"{$resource->name}\" will not be indexed. Empty physical counterpart.");
-                    if (!empty($breakonerror)) {
-                        mtrace("Break on error option ON. Dying...");
-                        die;
-                    }
-                }
-                return $document;
-            } else {
-                mtrace("Indexing \"{$resource->name}\" as record.");
-                $vars = get_object_vars($resource);
-                return new resource_document($vars, $context->id);
-            }
-        }
-        mtrace("null resource");
-        return null;
+        $resource = $DB->get_record('resource', ['id' => $id]);
+        return $resource ? self::build_document($resource) : null;
     }
 
     /**
-     * returns the var names needed to build a sql query for addition/deletions
-     * [primary id], [table name], [time created field name], [time modified field name],
-     * [additional where conditions for sql]
-     *
+     * Returns the table definitions used for the differential update of the index.
+     * @return array
      */
     public static function db_names() {
-        return [['id', 'resource', 'timemodified', 'timemodified', '']];
+        return [['id', 'resource', 'timemodified', 'timemodified', 'file']];
     }
 
     /**
@@ -200,37 +102,45 @@ class resource_document_wrapper extends document_wrapper {
      * @return true if access is allowed, false elsewhere
      */
     public static function check_text_access($path, $itemtype, $thisid, $user, $groupid, $contextid) {
-        global $CFG, $DB;
+        return self::get_visible_cm($contextid, 'resource', $user) !== null;
+    }
 
-        include_once("{$CFG->dirroot}/{$path}/lib.php");
-
-        $r = $DB->get_record('resource', ['id' => $thisid]);
-        $modulecontext = $DB->get_record('context', ['id' => $contextid]);
-        $cm = $DB->get_record('course_modules', ['id' => $modulecontext->instanceid]);
-        if (empty($cm)) {
-            return false; // Shirai 20090530 - MDL19342 - course module might have been delete.
+    /**
+     * Builds the document of a resource, with the text of its main file if file indexing is possible.
+     * @param object $resource a resource record
+     * @return resource_document|null null if the course module does not exist
+     */
+    protected static function build_document($resource) {
+        $cm = get_coursemodule_from_instance('resource', $resource->id, $resource->course, false, IGNORE_MISSING);
+        if (!$cm) {
+            return null;
         }
-        $coursecontext = context_course::instance($r->course);
-        $course = $DB->get_record('course', ['id' => $r->course]);
+        $context = context_module::instance($cm->id);
 
-        // Check if course is visible.
-        if (!$course->visible && !has_capability('moodle/course:viewhiddencourses', $coursecontext)) {
-            return false;
+        $object = clone($resource);
+        // The document is identified by the instance, the link uses the course module.
+        $object->trueid = $resource->id;
+        $object->id = $cm->id;
+        $object->alltext = '';
+
+        $config = get_config('local_search');
+        if (!empty($config->enable_file_indexing)) {
+            $fs = get_file_storage();
+            $files = $fs->get_area_files($context->id, 'mod_resource', 'content', 0, 'sortorder DESC, id ASC', false);
+            if ($files) {
+                $file = reset($files);
+                $void = [];
+                $physical = clone($object);
+                $document = search_get_physical_file($void, $file, $physical, $context->id,
+                        '\\local_search\\document\\resource_document', true);
+                if ($document) {
+                    return $document;
+                }
+                mtrace("No text extracted from the file of \"{$resource->name}\" : indexed as record.");
+            }
         }
 
-        // Check if user is registered in course or course is open to guests.
-        if (!$course->guest && !has_capability('moodle/course:view', $coursecontext)) {
-            return false;
-        }
-
-        // Check if found course module is visible.
-        if (
-            !$cm->visible &&
-            !has_capability('moodle/course:viewhiddenactivities', $modulecontext)
-        ) {
-            return false;
-        }
-
-        return true;
+        $vars = get_object_vars($object);
+        return new resource_document($vars, $context->id);
     }
 }

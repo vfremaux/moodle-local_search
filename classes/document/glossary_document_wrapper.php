@@ -62,98 +62,72 @@ class glossary_document_wrapper extends document_wrapper {
     }
 
     /**
-     * part of search engine API
-     * @glossary a glossary instance
-     * @return an array of searchable documents
+     * Gets the documents of the entries of a glossary and of their comments.
+     * @param object $instance a glossary record
+     * @return array of searchable documents
      */
     public static function get_content_for_index(&$instance) {
         global $DB;
 
-        // Get context.
-        $coursemodule = $DB->get_field('modules', 'id', ['name' => 'glossary']);
-        $params = ['course' => $instance->course, 'module' => $coursemodule, 'instance' => $instance->id];
-        $cm = $DB->get_record('course_modules', $params);
+        $cm = get_coursemodule_from_instance('glossary', $instance->id, $instance->course, false, IGNORE_MISSING);
+        if (!$cm) {
+            return [];
+        }
         $context = context_module::instance($cm->id);
 
         $documents = [];
-        $entryids = [];
-
-        // Index entries.
-        $entries = $DB->get_records('glossary_entries', ['glossaryid' => $instance->id]);
-        if ($entries) {
-            foreach ($entries as $entry) {
-                $concepts[$entry->id] = $entry->concept;
-                if (strlen($entry->definition) > 0) {
-                    $entryids[] = $entry->id;
-                    $arr = get_object_vars($entry);
-                    $documents[] = new glossary_document($arr, $instance->course, $context->id);
-                }
-            }
+        foreach ($DB->get_records('glossary_entries', ['glossaryid' => $instance->id]) as $entry) {
+            $vars = get_object_vars($entry);
+            $documents[] = new glossary_document($vars, $instance->course, $context->id);
         }
 
-        // Index comments.
-        $glossarycomments = search_get_comments('glossary', $instance->id);
-        if (!empty($glossarycomments)) {
-            foreach ($glossarycomments as $acomment) {
-                if (strlen($acomment->content) > 0) {
-                    $acomment->concept = $concepts[$acomment->itemid]; // Get info for title.
-                    $acomment->glossaryid = $instance->id;
-                    $acomment->entryid = $acomment->itemid;
-                    $acomment->timemodified = $acomment->timecreated;
-                    $vars = get_object_vars($acomment);
-                    $documents[] = new glossary_comment_document($vars, $instance->course, $context->id);
-                }
-            }
+        foreach (self::get_comments('ge.glossaryid = ?', [$instance->id]) as $comment) {
+            $vars = get_object_vars($comment);
+            $documents[] = new glossary_comment_document($vars, $instance->course, $context->id);
         }
         return $documents;
     }
 
     /**
-     * part of search engine API
-     * @param id the glossary entry identifier
-     * @itemtype the type of information
-     * @return a single search document based on a glossary entry
+     * Returns the document of a glossary entry or of an entry comment.
+     * @param int $id the entry or comment id
+     * @param string $itemtype 'standard' or 'comment'
+     * @return \local_search\document|null
      */
     public static function single_document($id, $itemtype) {
         global $DB;
 
-        if ($itemtype == 'standard') {
-            $entry = $DB->get_record('glossary_entries', ['id' => $id]);
-        } else if ($itemtype == 'comment') {
-            $comment = $DB->get_record('comments', ['id' => $id]);
-            $entry = $DB->get_record('glossary_entries', ['id' => $comment->itemid]);
+        if ($itemtype == 'comment') {
+            $comments = self::get_comments('c.id = ?', [$id]);
+            if (!$object = reset($comments)) {
+                return null;
+            }
+        } else if (!$object = $DB->get_record('glossary_entries', ['id' => $id])) {
+            return null;
         }
-        $glossarycourse = $DB->get_field('glossary', 'course', ['id' => $entry->glossaryid]);
-        $coursemodule = $DB->get_field('modules', 'id', ['name' => 'glossary']);
-        $params = ['course' => $glossarycourse, 'module' => $coursemodule, 'instance' => $entry->glossaryid];
-        $cm = $DB->get_record('course_modules', $params);
+
+        $cm = get_coursemodule_from_instance('glossary', $object->glossaryid, 0, false, IGNORE_MISSING);
+        if (!$cm) {
+            return null;
+        }
         $context = context_module::instance($cm->id);
-        if ($itemtype == 'standard') {
-            $vars = get_object_vars($entry);
-            return new glossary_document($vars, $glossarycourse, $context->id);
-        } else if ($itemtype == 'comment') {
-            $vars = get_object_vars($comment);
-            return new glossary_comment_document($vars, $glossarycourse, $context->id);
+
+        $vars = get_object_vars($object);
+        if ($itemtype == 'comment') {
+            return new glossary_comment_document($vars, $cm->course, $context->id);
         }
+        return new glossary_document($vars, $cm->course, $context->id);
     }
 
     /**
-     * returns the var names needed to build a sql query for addition/deletions
-     * [primary id], [table name], [time created field name], [time modified field name].
+     * Returns the table definitions used for the differential update of the index.
+     * @return array
      */
     public static function db_names() {
-        $commentwhere = '
-            c.contextid = ctx.id AND
-            c.itemid = ge.id AND
-            ctx.instanceid = cm.id AND
-            ctx.contextlevel = 80 AND
-            ge.glossaryid = ctx.instanceid
-        ';
-        $commentjoinextension = ' c ,{glossary_entries} ge, {course_modules} cm, {context} ctx ';
-
         return [
             ['id', 'glossary_entries', 'timecreated', 'timemodified', 'standard'],
-            ['c.id', 'comments', 'c.timecreated', 'c.timecreated', 'comment', $commentwhere, $commentjoinextension],
+            ['c.id', 'comments', 'c.timecreated', 'c.timecreated', 'comment', "c.component = 'mod_glossary'",
+                    ' c JOIN {glossary_entries} ge ON ge.id = c.itemid '],
         ];
     }
 
@@ -174,25 +148,61 @@ class glossary_document_wrapper extends document_wrapper {
      * @return true if access is allowed, false elsewhere
      */
     public static function check_text_access($path, $itemtype, $thisid, $user, $groupid, $contextid) {
+        global $CFG, $DB;
+
+        require_once($CFG->dirroot.'/mod/glossary/lib.php');
+
+        if (!$cm = self::get_visible_cm($contextid, 'glossary', $user)) {
+            return false;
+        }
+
+        if ($itemtype == 'standard') {
+            $entryid = $thisid;
+        } else if ($itemtype == 'comment') {
+            // The commented item is the glossary entry.
+            $entryid = $DB->get_field('comments', 'itemid', ['id' => $thisid]);
+        } else {
+            return false;
+        }
+
+        $entry = $DB->get_record('glossary_entries', ['id' => $entryid, 'glossaryid' => $cm->instance]);
+        if (!$entry) {
+            return false;
+        }
+
+        // Approval check.
+        return glossary_can_view_entry($entry, $cm);
+    }
+
+    /**
+     * Gets entry comments with the information needed to build their documents.
+     * @param string $where
+     * @param array $params
+     * @return array
+     */
+    protected static function get_comments($where, $params) {
         global $DB;
 
-        // Get the glossary object and all related stuff.
-        $entry = $DB->get_record('glossary_entries', ['id' => $thisid]);
-        $context = $DB->get_record('context', ['id' => $contextid]);
-        $cm = $DB->get_record('course_modules', ['id' => $context->instanceid]);
-
-        if (!$cm->visible && !has_capability('moodle/course:viewhiddenactivities', $context)) {
-            return false;
-        }
-
-        // Approval check : entries should be approved for being viewed, or belongs to the user unless the viewer can approve them or manage them.
-        if (!$entry->approved &&
-                $user != $entry->userid &&
-                        !has_capability('mod/glossary:approve', $context) &&
-                                !has_capability('mod/glossary:manageentries', $context)) {
-            return false;
-        }
-
-        return true;
+        $sql = "
+            SELECT
+                c.id,
+                c.userid,
+                c.content,
+                c.timecreated,
+                c.timecreated AS timemodified,
+                ge.id AS entryid,
+                ge.glossaryid,
+                ge.concept
+            FROM
+                {comments} c
+            JOIN
+                {glossary_entries} ge
+            ON
+                ge.id = c.itemid
+            WHERE
+                c.component = 'mod_glossary' AND
+                {$where}
+        ";
+        return $DB->get_records_sql($sql, $params);
     }
 }

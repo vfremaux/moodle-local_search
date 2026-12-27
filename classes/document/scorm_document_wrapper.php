@@ -53,127 +53,36 @@ class scorm_document_wrapper extends document_wrapper {
     }
 
     /**
-     * part of standard API
-     *
+     * Gets the records to index, one at a time.
+     * @return \moodle_recordset
      */
     public static function get_iterator() {
-        /*
-         * trick to leave search indexer functionality intact, but allow
-         * this document to only use the below function to return info
-         * to be searched
-         */
-        return [true];
-    }
-
-    /**
-     * Part of standard API
-     * this function does not need a content iterator, returns all the info itself;
-     * @param notneeded to comply API, remember to fake the iterator array though
-     * @uses CFG
-     * @return an array of searchable documents
-     */
-    public static function get_content_for_index(&$instance) {
         global $DB;
 
-        $config = get_config('local_search');
-
-        // Starting with Moodle native resources.
-        $documents = [];
-        $sql = "
-            SELECT
-                id as trueid,
-                s.*
-            FROM
-                {scorm} s
-        ";
-        if ($scorms = $DB->get_records_sql($sql)) {
-            foreach ($scorms as $ascorm) {
-                $ascorm->alltext = '';
-                $coursemodule = $DB->get_field('modules', 'id', ['name' => 'resource']);
-                $params = ['course' => $ascorm->course, 'module' => $coursemodule, 'instance' => $ascorm->id];
-                if ($cm = $DB->get_record('course_modules', $params)) {
-                    $context = context_module::instance($cm->id);
-                    $ascorm->id = $cm->id;
-
-                    $fs = get_file_storage();
-                    $hasdocument = !$fs->is_area_empty($context->id, 'mod_scorm', 'content', 0, true);
-
-                    if (empty($config->enable_file_indexing) || !$hasdocument) {
-                        // Make a simple document only with DB data.
-                        $vars = get_object_vars($ascorm);
-                        $documents[] = new scorm_document($vars, $context->id);
-                        mtrace("finished $ascorm->name");
-                    } else {
-                        $files = $fs->get_area_files($context->id, 'mod_scorm', 'content', 0, true);
-                        $file = array_shift($files);
-                        search_get_physical_file($documents, $file, $ascorm, $context->id, '\\local_search\\document\\scorm_document');
-                        mtrace("finished scorm content $ascorm->name");
-                    }
-                }
-            }
-        }
-        return $documents;
+        return $DB->get_recordset('scorm');
     }
 
     /**
-     * part of standard API.
-     * returns a single resource search document based on a resource_entry id
-     * @param id the id of the accessible document
-     * @return a searchable object or null if failure
+     * Gets the search documents of one scorm instance.
+     * @param object $scorm a scorm record
+     * @return array of searchable documents
+     */
+    public static function get_content_for_index(&$scorm) {
+        $document = self::build_document($scorm);
+        return $document ? [$document] : [];
+    }
+
+    /**
+     * Returns the search document of a scorm.
+     * @param int $id the scorm instance id
+     * @param string $itemtype
+     * @return scorm_document|null
      */
     public static function single_document($id, $itemtype) {
         global $DB;
 
-        $config = get_config('local_search');
-
-        // Rewriting with legacy moodle databse API.
-        $sql = "
-            SELECT
-               s.id as trueid,
-               cm.id as id,
-               s.course as course,
-               s.name as name,
-               s.intro as intro,
-               s.timemodified as timemodified
-            FROM
-                {scorm} s,
-                {course_modules} cm,
-                {modules} m
-            WHERE
-                cm.instance = s.id AND
-                cm.course = s.course AND
-                cm.module = m.id AND
-                m.name = 'scorm' AND
-                s.id = ?
-        ";
-        $scorm = $DB->get_record_sql($sql, [$id]);
-
-        if ($scorm) {
-            $scorm->alltext = '';
-            $cm = $DB->get_record('course_modules', ['id' => $scorm->id]);
-            $context = context_module::instance($cm->id);
-
-            $fs = get_file_storage();
-
-            $hasdocument = !$fs->is_area_empty($context->id, 'mod_scorm', 'content', 0, true);
-            $documents = []; // Foo array.
-
-            if ($hasdocument && @$config->enable_file_indexing) {
-                $files = $fs->get_area_files($context->id, 'mod_scorm', 'content', 0, true);
-                $file = array_shift($files);
-                $void = [];
-                $document = search_get_physical_file($void, $file, $scorm, $context->id, '\\local_search\\document\\scorm_document', true);
-                if (!$document) {
-                    mtrace("Warning : this document {$resource->name} will not be indexed");
-                }
-                return $document;
-            } else {
-                $vars = get_object_vars($scorm);
-                return new scorm_document($vars, $context->id);
-            }
-        }
-        mtrace("null scorm");
-        return null;
+        $scorm = $DB->get_record('scorm', ['id' => $id]);
+        return $scorm ? self::build_document($scorm) : null;
     }
 
     /**
@@ -198,35 +107,44 @@ class scorm_document_wrapper extends document_wrapper {
      * @return true if access is allowed, false elsewhere
      */
     public static function check_text_access($path, $itemtype, $thisid, $user, $groupid, $contextid) {
-        global $CFG;
+        return self::get_visible_cm($contextid, 'scorm', $user) !== null;
+    }
 
-        include_once("{$CFG->dirroot}/{$path}/lib.php");
-
-        $r = $DB->get_record('scorm', ['id' => $thisid]);
-        $modulecontext = $DB->get_record('context', ['id' => $contextid]);
-        $cm = $DB->get_record('course_modules', ['id' => $modulecontext->instanceid]);
-        if (empty($cm)) {
-            return false; // Shirai 20090530 - MDL19342 - course module might have been delete.
+    /**
+     * Builds the document of a scorm, with the text of its first file if file indexing is possible.
+     * @param object $scorm a scorm record
+     * @return scorm_document|null null if the course module does not exist
+     */
+    protected static function build_document($scorm) {
+        $cm = get_coursemodule_from_instance('scorm', $scorm->id, $scorm->course, false, IGNORE_MISSING);
+        if (!$cm) {
+            return null;
         }
-        $coursecontext = context_course::instance($r->course);
-        $course = $DB->get_record('course', ['id' => $r->course]);
+        $context = context_module::instance($cm->id);
 
-        // Check if course is visible.
-        if (!$course->visible && !has_capability('moodle/course:viewhiddencourses', $coursecontext)) {
-            return false;
+        $object = clone($scorm);
+        // The document is identified by the instance, the link uses the course module.
+        $object->trueid = $scorm->id;
+        $object->id = $cm->id;
+        $object->alltext = '';
+
+        $config = get_config('local_search');
+        if (!empty($config->enable_file_indexing)) {
+            $fs = get_file_storage();
+            $files = $fs->get_area_files($context->id, 'mod_scorm', 'content', 0, 'sortorder DESC, id ASC', false);
+            if ($files) {
+                $file = reset($files);
+                $void = [];
+                $physical = clone($object);
+                $document = search_get_physical_file($void, $file, $physical, $context->id,
+                        '\\local_search\\document\\scorm_document', true);
+                if ($document) {
+                    return $document;
+                }
+            }
         }
 
-        // Check if user is registered in course or course is open to guests.
-        if (!$course->guest && !has_capability('moodle/course:view', $coursecontext)) {
-            return false;
-        }
-
-        // Check if found course module is visible.
-        if (!$cm->visible &&
-                !has_capability('moodle/course:viewhiddenactivities', $modulecontext)) {
-            return false;
-        }
-
-        return true;
+        $vars = get_object_vars($object);
+        return new scorm_document($vars, $context->id);
     }
 }

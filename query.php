@@ -65,10 +65,12 @@ if ($CFG->forcelogin) {
     require_login();
 }
 
+require_capability('local/search:query', $context);
+
 $config = get_config('local_search');
 
 if (empty($config->enable)) {
-    print_error('globalsearchdisabled', 'local_search');
+    throw new moodle_exception('globalsearchdisabled', 'local_search');
 }
 
 $adv = new StdClass();
@@ -160,7 +162,7 @@ if ($pagenum < 1) {
 }
 
 // Run the query against the index ensuring internal coding works in UTF-8.
-Zend_Search_Lucene_Analysis_Analyzer::setDefault(new Zend_Search_Lucene_Analysis_Analyzer_Common_Utf8_CaseInsensitive());
+\local_search\indexer::set_analyzer();
 $sq = new SearchQuery(local_search_filter_extended_chars($querystring), $pagenum, 10, false);
 
 if (!$site = get_site()) {
@@ -235,6 +237,11 @@ echo '</div>';
 
 echo $OUTPUT->box_end();
 
+// A malformed query (unbalanced parenthesis, misplaced wildcard...) is reported instead of crashing the page.
+if ($sq->is_valid_index() && $sq->get_error()) {
+    echo $OUTPUT->notification(get_string('invalidquery', 'local_search'), 'notifyproblem');
+}
+
 // Prints all the results in a box.
 
 if ($sq->is_valid()) {
@@ -267,7 +274,9 @@ if ($sq->is_valid()) {
 
         foreach ($hits as $listing) {
 
-            $coursename = $DB->get_field('course', 'fullname', ['id' => $listing->courseid]);
+            $coursename = format_string(
+                $DB->get_field('course', 'fullname', ['id' => $listing->courseid]), true, ['context' => $context]
+            );
             if ($listing->doctype == 'user') {
                 // A special handle for users.
                 $user = $DB->get_record('user', ['id' => $listing->userid]);
@@ -279,7 +288,7 @@ if ($sq->is_valid()) {
                 $listing->icon = '<img align="top" src="'.$iconpath.'" class="activityicon" alt=""/>';
             }
             $courseword = mb_convert_case(get_string('course', 'moodle'), MB_CASE_LOWER, 'UTF-8');
-            $listing->course = ($listing->doctype != 'user') ? '<strong> ('.$courseword.': \''.$coursename.'\')</strong>' : '';
+            $listing->course = ($listing->doctype != 'user') ? '<strong> ('.$courseword.': \''.s($coursename).'\')</strong>' : '';
 
             if (array_key_exists($listing->doctype, $searchables)) {
                 $wrapperclass = search_get_wrapper_class($searchables[$listing->doctype], false);

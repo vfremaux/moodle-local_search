@@ -31,38 +31,11 @@
 require('../../config.php');
 require_once($CFG->dirroot.'/local/search/lib.php');
 
-/*
- * Moodle global search engine
- * This is a special externalized code for cron handling in PHP5.
- * Should never be called by a php 4.3.0 implementation.
- */
+// This script launches a heavy index update : only administrators may run it. Scheduled indexing is handled
+// by the local_search\task\update_index_task scheduled task.
+require_login();
+require_capability('moodle/site:config', context_system::instance());
 
 echo '<pre>';
-echo "Moodle 2 Plain text indexer\n";
-echo "V. 2.6 20141025\n";
-echo "Cron differential Update\n";
-echo "-------------------------------------\n";
-echo "\n";
-
-try {
-    // Overrides php limits.
-
-    $maxtimelimit = ini_get('max_execution_time');
-    ini_set('max_execution_time', 1200);
-    $maxmemoryamount = ini_get('memory_limit');
-    ini_set('memory_limit', '1G');
-
-    mtrace("\n--DELETE----");
-    require($CFG->dirroot.'/local/search/delete.php');
-    mtrace("--UPDATE----");
-    require($CFG->dirroot.'/local/search/update.php');
-    mtrace("--ADD-------");
-    require($CFG->dirroot.'/local/search/add.php');
-    mtrace("------------");
-    mtrace('done');
-} catch (Exception $ex) {
-    mtrace('Fatal exception from Lucene subsystem. Search engine may not have been updated.');
-    mtrace($ex);
-}
-
+search_update();
 echo '</pre>';

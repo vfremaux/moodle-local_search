@@ -105,12 +105,48 @@ abstract class document extends Zend_Search_Lucene_Document {
     }
 
     /**
+     * Adds a field to the document. Field values are always stored as strings : integer or null values
+     * corrupt the Lucene term dictionary on PHP 7.4 and above.
+     * @param \Zend_Search_Lucene_Field $field
+     */
+    public function addField(\Zend_Search_Lucene_Field $field) { // phpcs:ignore moodle.NamingConventions
+        if (!$field->isBinary) {
+            $field->value = (string)$field->value;
+        }
+        parent::addField($field);
+    }
+
+    /**
+     * Gets the full name of a document author. Names are cached as indexing often asks the same ones.
+     * @param int $userid
+     * @return string the full name, empty if the user is unknown
+     */
+    protected static function get_author_name($userid) {
+        global $DB;
+
+        static $names = [];
+
+        if (empty($userid)) {
+            return '';
+        }
+        if (!isset($names[$userid])) {
+            // A bounded cache to keep memory use under control on large sites.
+            if (count($names) > 5000) {
+                $names = [];
+            }
+            $user = $DB->get_record('user', ['id' => $userid]);
+            $names[$userid] = $user ? fullname($user) : '';
+        }
+        return $names[$userid];
+    }
+
+    /**
      * Filtaerig damageable chars
      * @param string $text
      * @return filtered string.
      */
     protected function filter_extended_chars($text) {
-        return local_search_filter_extended_chars($text);
+        return local_search_filter_extended_chars((string)$text);
     }
 }
 

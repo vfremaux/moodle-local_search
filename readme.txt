@@ -102,3 +102,17 @@ Core document types aligned with the local_search\document layout (one class per
 =============== 2021032300 (X.X.0005) :
 
 Label search documents : the label intro is now indexed with the name, the useless mod/resource/lib.php include is removed, the access check reads the course module with a valid record query, ignores missing records and honors the course module visibility of the searching user. Missing course modules no more break indexing.
+
+=============== 2026111700 (X.X.0006) :
+
+Security : cron.php and searchcron.php now require site administration rights, the query string and document titles are escaped in templates, local/search:query is now enforced (read capability, also granted to guests), the session based search cache is removed and technical statistics are restricted to administrators. Moodle upgrade is required.
+
+Incremental indexing : additions and updates now compare the document type (not the table name) with a bound parameter, the last run date is correctly read, Lucene exceptions are caught, a document that cannot be rebuilt is no more lost and the one second delay per deletion is removed.
+
+Search results : malformed queries are reported instead of crashing the page, pagination only counts accessible results, stale index entries are rejected, and the course access follows the standard Moodle rules. All document wrappers have rewritten access checks based on the course module visibility of the searching user, fixing fatal errors and wrong accept or deny decisions (forum groups and private replies, chat, data, glossary comments, book chapters, lesson, wiki, page, resource, scorm, user profiles).
+
+Indexing (a complete reindexing is required) : a single \local_search\indexer class replaces add.php, update.php and delete.php, with a writing lock, per document error handling and an index optimization. Lucene usage is fixed for PHP 8 (field values stored as strings, index kept open, digits indexed by the UTF-8 analyzer at indexing and query time). Page, resource, scorm, assign, forum, chat, wiki, glossary, data, book, lesson and user document wrappers are fixed. Memory use and speed of indexing are improved. make_index.php --reset really rebuilds the index.
+
+=============== 2026111700 (X.X.0007) :
+
+Runtime errors found while indexing (a complete reindexing is required) : undefined variables in the user documents, course teachers and graders, and the htm and odt converters. The docx converter now runs its own command, the ppt converter respects the size limit. Fatal errors fixed in the blog entry access check, and when the search is disabled (print_error). The unused search_escape_string() function is removed. Fatal error fixed when the results contain an assignment, and the date of chat results is now correct.
