@@ -14,12 +14,17 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
+// Abusive PSR12 rule : adds useless spaces in string concatenation.
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
+
 $string['pluginname'] = 'Local Global Search';
 
 $string['search:query'] = 'Can query the search engine';
 
 // Privacy
-$string['privacy:metadata'] = 'The Local Search plugin, although indexing personnal information for search purpose,  does not store itself any personal data about the users.';
+$string['privacy:metadata'] = 'The Local Search plugin, although indexing personnal information for search purpose, ' .
+    'does not store itself any personal data about the users.';
 
 $string['advancedsearch'] = 'Advanced search';
 $string['all'] = 'All';
@@ -74,10 +79,12 @@ $string['enteryoursearchquery'] = 'Enter your search query';
 $string['errors'] = 'Errors ';
 $string['filesinindexdirectory'] = 'Files in index directory';
 $string['fromutf'] = 'From utf8';
+$string['fullwildcardquery'] = 'A query made only of wildcards is not allowed.';
 $string['globalsearchdisabled'] = 'Global searching is not enabled.';
 $string['go'] = 'Go!';
 $string['handlingfor'] = 'Extra handling for';
 $string['invalidindexerror'] = 'Index directory either contains an invalid index, or nothing at all.';
+$string['invalidquery'] = 'The search query is not valid (check parentheses, quotes and wildcards).';
 $string['ittook'] = 'It took';
 $string['modulessearchswitches'] = 'Indexer activation for modules';
 $string['next'] = 'Next';
@@ -125,7 +132,8 @@ $string['configdocxtotextcmd_desc'] = 'Path to the MSWord DOCX converter';
 $string['configenablefileindexing_desc'] = 'If enabled, physical files attached to moodle content or resources will be
 plain text indexed';
 
-$string['configenableglobalsearch_desc'] = 'If disabled, will avoid indexing operations and hide everything related to global search';
+$string['configenableglobalsearch_desc'] = 'If disabled, will avoid indexing operations ' .
+    'and hide everything related to global search';
 
 $string['configfiletypes_desc'] = 'List of all file extensions being handled for text conversion';
 
@@ -141,8 +149,10 @@ $string['configtypetotxtcmd_desc'] = 'Converter\'s command line for the type';
 
 $string['configtypetotxtenv_desc'] = 'A definition of environment variable to set for the converter if any.';
 
-$string['configusingsoftlock_desc'] = 'Switch this on if indexing might be operated on several clusters and stored on remotely mounted
-NFS volume. soft interlocking is less secured as not avoiding any possibility of writing collision on the index files, but it the only
+$string['configusingsoftlock_desc'] = 'Switch this on if indexing might be operated on several clusters and stored on
+remotely mounted
+NFS volume. soft interlocking is less secured as not avoiding any possibility of
+writing collision on the index files, but it the only
 way to work from clusters.';
 
 $string['configutf8transcoding_desc'] = 'This should be not needed any more';

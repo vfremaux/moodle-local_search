@@ -39,20 +39,19 @@
  * to the 'dbid' field in the index
  *
  */
+
+// Abusive PSR12 rule : adds useless spaces in string concatenation.
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
+
 require('../../config.php');
 require_once($CFG->dirroot.'/local/search/lib.php');
-require_once($CFG->dirroot.'/local/search/indexlib.php');
-
-@set_time_limit(1200);
 
 $url = new moodle_url('/local/search/indexer.php');
 $PAGE->set_url($url);
 
 $context = context_system::instance();
 $PAGE->set_context($context);
-
-$dirsep = DIRECTORY_SEPARATOR;
-ini_set('include_path', $CFG->dirroot.$dirsep.'local'.$dirsep.'search'.PATH_SEPARATOR.ini_get('include_path'));
 
 $config = get_config('local_search');
 
@@ -62,7 +61,7 @@ require_login();
 require_capability('moodle/site:config', context_system::instance());
 
 if (empty($config->enable)) {
-    print_error('globalsearchdisabled', 'local_search');
+    throw new moodle_exception('globalsearchdisabled', 'local_search');
 }
 
 // Confirmation flag to prevent accidental reindexing (indexersplash.php is the correct entry point).
@@ -76,8 +75,7 @@ if ($sure != 'yes') {
 
     die;
 }
-
-// check for php5 (lib.php)
+require_sesskey();
 
 mtrace('<html><head><meta http-equiv="content-type" content="text/html; charset=utf-8" /></head><body>');
 mtrace('<pre>Server Time: '.date('r', time())."\n");
@@ -87,137 +85,15 @@ if (!empty($config->indexer_busy)) {
     mtrace("Warning: Indexing was not successfully completed last time, restarting.\n");
 }
 
-// Turn on busy flag.
-
-set_config('indexer_busy', '1', 'local_search');
-
-// Paths.
-$indexpath = SEARCH_INDEX_PATH;
-$dbcontrol = new IndexDBControl();
-
-// Setup directory in data root.
-
-if (!file_exists($indexpath)) {
-    mtrace("Data directory ($indexpath) does not exist, attempting to create.");
-    if (!mkdir($indexpath, $CFG->directorypermissions)) {
-        search_pexit("Error creating data directory at: $indexpath. Please correct.");
-    } else {
-        mtrace("Directory successfully created.");
-    }
-} else {
-    mtrace("Using {$indexpath} as data directory.");
-}
-
-Zend_Search_Lucene_Analysis_Analyzer::setDefault(new Zend_Search_Lucene_Analysis_Analyzer_Common_Utf8_CaseInsensitive());
-$index = new Zend_Search_Lucene($indexpath, true);
-
-// New regeneration.
-
-mtrace('Deleting old index entries.');
-$DB->delete_records(SEARCH_DATABASE_TABLE);
-
-// Begin timer.
+// Indexing may be long : do not keep the user session locked.
+\core\session\manager::write_close();
 
 search_stopwatch();
-mtrace("Starting activity modules\n");
 
-/*
- * the presence of the required search functions -
- * mod_iterator
- * mod_get_content_for_index
- * are the only basis for including a module in the index at the moment.
- */
+$indexer = new \local_search\indexer();
+$indexer->rebuild();
 
-$searchables = search_collect_searchables();
-
-// Start indexation.
-
-if ($searchables) {
-    foreach ($searchables as $mod) {
-
-        mtrace("start {$mod->name}");
-
-        $key = 'search_in_'.$mod->name;
-        if (empty($config->$key)) {
-            mtrace(" module $key has been administratively disabled. Skipping...\n");
-            continue;
-        }
-
-        if ($mod->location == 'internal') {
-            $classfile = $CFG->dirroot.'/local/search/documents/'.$mod->name.'_document.php';
-        } else {
-            $classfile = $CFG->dirroot.'/'.$mod->location.'/'.$mod->name.'/search_document.php';
-        }
-
-        if (file_exists($classfile)) {
-
-            include_once($classfile);
-
-            $wrapperclass = '\\local_search\\'.$mod->name.'_document_wrapper';
-
-            $counter = 0;
-            mtrace(" Processing module ...");
-            $sources = $wrapperclass::get_iterator();
-            if ($sources) {
-                foreach ($sources as $i) {
-                    $documents = $wrapperclass::get_content_for_index($i);
-
-                    // Begin transaction.
-                    if ($documents) {
-                        foreach ($documents as $document) {
-                            $counter++;
-
-                            // Object to insert into db.
-                            $dbid = $dbcontrol->add_document($document);
-
-                            // Synchronise db with index.
-                            $document->addField(Zend_Search_Lucene_Field::Keyword('dbid', $dbid));
-
-                            // Add document to index.
-                            $index->addDocument($document);
-
-                            // Commit every x new documents, and print a status message.
-                            if (($counter % 2000) == 0) {
-                                $index->commit();
-                                mtrace(".. $counter");
-                            }
-                            // Micro record the index size and date so we get a size even if crashes.
-                            set_config('index_size', (int)$index->count(), 'local_search');
-                            set_config('indexer_run_date', time(), 'local_search');
-                        }
-                    }
-                    // End transaction.
-                }
-
-                // Commit left over documents, and finish up.
-                $index->commit();
-
-                mtrace("-- $counter documents indexed");
-                mtrace("done.\n");
-            }
-        } else {
-            mtrace (" No search document found for plugin {$mod->name}. Ignoring.");
-        }
-    }
-}
-
-// Finished modules.
-
-mtrace('Finished activity modules');
 search_stopwatch();
 
 mtrace(".<br/><a href='index.php'>Back to query page</a>.");
 mtrace('</pre>');
-
-// Finished, turn busy flag off.
-
-set_config('indexer_busy', '0', 'local_search');
-
-// Mark the time we last updated.
-
-set_config('indexer_run_date', time(), 'local_search');
-
-// And the index size.
-
-set_config('index_size', (int)$index->count(), 'local_search');
-

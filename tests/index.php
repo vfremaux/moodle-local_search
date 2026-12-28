@@ -14,6 +14,10 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
+// Abusive PSR12 rule : adds useless spaces in string concatenation.
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
+
 /* Used to test if modules/blocks are ready to included in the search index.
  * Carries out some basic function/file existence tests - the search module
  * is expected to exist, along with the db schema files and the search data
@@ -37,7 +41,7 @@ require_login();
 require_capability('moodle/site:config', $context);
 
 if (empty($config->enable)) {
-    print_error('globalsearchdisabled', 'local_search');
+    throw new moodle_exception('globalsearchdisabled', 'local_search');
 }
 
 $url = new moodle_url('/local/search/tests/index.php');
@@ -64,7 +68,7 @@ mtrace("Checking activity modules:\n");
  */
 
 // Get all installed modules.
-if ($mods = $DB->get_records('modules', array(), 'name', 'id,name')) {
+if ($mods = $DB->get_records('modules', [], 'name', 'id,name')) {
 
     $searchabletypes = array_values(search_get_document_types());
 
@@ -84,8 +88,8 @@ if ($mods = $DB->get_records('modules', array(), 'name', 'id,name')) {
 }
 
 // Collects blocks as indexable information may be found in blocks either.
-if ($blocks = $DB->get_records('block', array(), 'name', 'id,name')) {
-    $blockssearchables = array();
+if ($blocks = $DB->get_records('block', [], 'name', 'id,name')) {
+    $blockssearchables = [];
     // Prepend the "block_" prefix to discriminate document type plugins.
     foreach ($blocks as $block) {
         $block->dirname = $block->name;

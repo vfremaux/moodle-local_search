@@ -26,7 +26,10 @@
  * Searcheable types
  * to disable a type, just comment the two declaration lines for that type
  */
-defined('MOODLE_INTERNAL') || die();
+
+// Abusive PSR12 rule : adds useless spaces in string concatenation.
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
 
 // Document types that can be searched.
 

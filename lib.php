@@ -27,7 +27,12 @@
  * This file must not contain any PHP 5, because it is used to test for PHP 5
  * itself, and needs to be able to be executed on PHP 4 installations.
  */
+
 defined('MOODLE_INTERNAL') || die();
+
+// Abusive PSR12 rule : adds useless spaces in string concatenation.
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
 
 define('SEARCH_INDEX_PATH', "{$CFG->dataroot}/search");
 define('SEARCH_DATABASE_TABLE', 'local_search_documents');
@@ -46,8 +51,15 @@ require_once($CFG->dirroot.'/local/search/searchtypes.php');
 function search_collect_searchables($namelist = false, $verbose = false) {
     global $CFG, $DB;
 
+    static $cache = null;
+
+    if ($cache !== null && !$verbose && !PHPUNIT_TEST) {
+        return $namelist ? $cache[1] : $cache[0];
+    }
+
     $searchables = array();
     $searchablesnames = array();
+    $searchabletypes = array_values(search_get_document_types());
 
     // Add courses
     $courseobj = new StdClass;
@@ -59,17 +71,14 @@ function search_collect_searchables($namelist = false, $verbose = false) {
     // Get all installed modules.
     if ($mods = $DB->get_records('modules', array(), 'name', 'id,name')) {
 
-        $searchabletypes = array_values(search_get_document_types());
-
         foreach ($mods as $mod) {
             if (in_array($mod->name, $searchabletypes)) {
                 $mod->location = 'internal';
                 $searchables[$mod->name] = $mod;
                 $searchablesnames[] = $mod->name;
             } else {
-                $documentfile = $CFG->dirroot."/mod/{$mod->name}/search_document.php";
                 $mod->location = 'mod';
-                if (file_exists($documentfile)) {
+                if (search_plugin_has_wrapper('mod_'.$mod->name)) {
                     $searchables[$mod->name] = $mod;
                     $searchablesnames[] = $mod->name;
                 }
@@ -93,8 +102,7 @@ function search_collect_searchables($namelist = false, $verbose = false) {
                 $blockssearchables[] = $block;
                 $searchablesnames[] = $block->name;
             } else {
-                $documentfile = $CFG->dirroot.'/blocks/'.$block->dirname.'/search_document.php';
-                if (file_exists($documentfile)) {
+                if (search_plugin_has_wrapper($block->name)) {
                     $block->location = 'blocks';
                     $blockssearchables[$block->name] = $block;
                     $searchablesnames[] = $block->name;
@@ -124,8 +132,7 @@ function search_collect_searchables($namelist = false, $verbose = false) {
                 $localsearchables[] = $local;
                 $searchablesnames[] = $local->name;
             } else {
-                $documentfile = $CFG->dirroot."/local/{$component}/search_document.php";
-                if (file_exists($documentfile)) {
+                if (search_plugin_has_wrapper($local->name)) {
                     $local->location = 'local';
                     $localsearchables[$local->name] = $local;
                     $searchablesnames[] = $local->name;
@@ -148,10 +155,72 @@ function search_collect_searchables($namelist = false, $verbose = false) {
         $searchables = array_merge($searchables, $additional);
     }
 
+    $cache = [$searchables, $searchablesnames];
+
     if ($namelist) {
         return $searchablesnames;
     }
     return $searchables;
+}
+
+/**
+ * Tells if a plugin provides a search document wrapper in its standard location :
+ * <component>\local\search\document_wrapper (classes/local/search/document_wrapper.php).
+ * The check is file based, so that no plugin class is autoloaded just for discovering searchables.
+ * @param string $component the frankenstyle component name (mod_xxx, block_xxx, local_xxx).
+ * @return bool
+ */
+function search_plugin_has_wrapper($component) {
+    $dir = core_component::get_component_directory($component);
+    if (!$dir) {
+        return false;
+    }
+    return is_readable($dir.'/classes/local/search/document_wrapper.php');
+}
+
+/**
+ * Gets the frankenstyle component of a searchable descriptor.
+ * @param object $searchable a searchable descriptor as given by search_collect_searchables()
+ * @return string the component name, or 'local_search' for engine internal document types.
+ */
+function search_get_searchable_component($searchable) {
+    switch ($searchable->location) {
+        case 'internal':
+            return 'local_search';
+
+        case 'mod':
+            return 'mod_'.$searchable->name;
+
+        default:
+            // Blocks and local plugins names are already prefixed.
+            return $searchable->name;
+    }
+}
+
+/**
+ * Resolves the document wrapper class that handles a searchable.
+ * - Engine internal document types (core objects and standard modules) are wrapped by
+ *   \local_search\document\<name>_document_wrapper.
+ * - Plugin document types are wrapped by \<component>\local\search\document_wrapper.
+ * @param object $searchable a searchable descriptor as given by search_collect_searchables()
+ * @param bool $verbose if true, reports unresolved wrappers.
+ * @return string the fully qualified class name, or null if the wrapper cannot be resolved.
+ */
+function search_get_wrapper_class($searchable, $verbose = true) {
+    if ($searchable->location == 'internal') {
+        $classname = '\\local_search\\document\\'.$searchable->name.'_document_wrapper';
+    } else {
+        $classname = '\\'.search_get_searchable_component($searchable).'\\local\\search\\document_wrapper';
+    }
+
+    if (class_exists($classname)) {
+        return $classname;
+    }
+
+    if ($verbose) {
+        mtrace(" Document wrapper {$classname} not found for {$searchable->name}. Skipping...\n");
+    }
+    return null;
 }
 
 /**
@@ -204,30 +273,6 @@ function search_shorten_url($url, $length = 30) {
 }
 
 /**
- * a local function for escaping
- * @param str the string to escape
- * @return the escaped string
- */
-function search_escape_string($str) {
-    global $CFG;
-
-    switch ($CFG->dbfamily) {
-        case 'mysql': {
-            $s = mysql_real_escape_string($str);
-            break;
-        }
-        case 'postgres': {
-            $s = pg_escape_string($str);
-            break;
-        }
-
-        default:
-            $s = addslashes($str);
-    }
-    return $s;
-}
-
-/**
  * simple timer function, on first call, records a current microtime stamp, outputs result on 2nd call
  * @param cli an output formatting switch
  * @return void
@@ -263,8 +308,11 @@ function search_get_physical_file(&$documents, &$file, &$object, $contextid, $ob
 
     $config = get_config('local_search');
 
-    if (strpos($objectdocumentclass, '\\local_search\\') === false) {
+    // Bare class names are legacy engine classes. Fully qualified names (plugins) are used as is.
+    if (strpos($objectdocumentclass, '\\') === false) {
         $objectdocumentclass = '\\local_search\\'.$objectdocumentclass;
+    } else if ($objectdocumentclass[0] != '\\') {
+        $objectdocumentclass = '\\'.$objectdocumentclass;
     }
 
     // Cannot index missing file.
@@ -287,16 +335,16 @@ function search_get_physical_file(&$documents, &$file, &$object, $contextid, $ob
         mtrace("Undeterminable extension for file {$filename}.");
         return false;
     }
-    $ext = $matches[1];
+    $ext = strtolower($matches[1]);
 
     // Cannot index unallowed or unhandled types.
-    if (!preg_match("/\b$ext\b/i", $config->filetypes)) {
+    if (!preg_match('/\b'.preg_quote($ext, '/').'\b/i', (string)($config->filetypes ?? ''))) {
         mtrace($ext.' is not an allowed extension for indexing');
         return false;
     }
 
-    if (is_file($CFG->dirroot.'/local/search/documents/physical_'.$ext.'.php')) {
-        include_once($CFG->dirroot.'/local/search/documents/physical_'.$ext.'.php');
+    if (is_file($CFG->dirroot.'/local/search/classes/document/physical_'.$ext.'.php')) {
+        include_once($CFG->dirroot.'/local/search/classes/document/physical_'.$ext.'.php');
         $functionname = 'get_text_for_indexing_'.$ext;
         $object->alltext = $functionname($physicalfilepath);
 
@@ -304,14 +352,14 @@ function search_get_physical_file(&$documents, &$file, &$object, $contextid, $ob
             if ($getsingle) {
                 $vars = get_object_vars($object);
                 $single = new $objectdocumentclass($vars, $contextid);
-                mtrace("Finished single file update $object->name ");
+                mtrace("Finished file {$filename}");
                 return $single;
             } else {
                 $vars = get_object_vars($object);
                 $document = new $objectdocumentclass($vars, $contextid);
                 $documents[] = $document;
             }
-            mtrace("finished file $object->name");
+            mtrace("finished file {$filename}");
         }
     } else {
         mtrace("fulltext handler not found for $ext type");
@@ -320,52 +368,14 @@ function search_get_physical_file(&$documents, &$file, &$object, $contextid, $ob
 }
 
 /**
- * fetches all the comments in the comment table for a particular itemid
- * Each comment will be recorded as a single document, but will link back to the instance record
- * @param database_id the database
- * @uses CFG
- * @return an array of objects representing the data record comments.
- */
-function search_get_comments($pluginname, $instanceid) {
-    global $CFG, $DB;
-
-    $cm = get_coursemodule_from_instance($pluginname, $instanceid);
-    $context = context_module::instance($cm->id);
-
-    $sql = "
-       SELECT
-            *
-       FROM
-          {comments} as c
-       WHERE
-          c.contextid = ?
-    ";
-    $comments = $DB->get_records_sql($sql, array($context->id));
-    return $comments;
-}
-
-/**
  * Incrementally updates the search index, deleting, updating modified entries
  * and adding new.
+ * @param string $doctype restricts to one document type.
+ * @return bool false if the indexing could not be run.
  */
 function search_update($doctype = null) {
-    global $CFG, $DB; // DB needed by includes.
-
-    try {
-        mtrace("\n--DELETE----");
-        include($CFG->dirroot.'/local/search/delete.php');
-        mtrace("--UPDATE----");
-        include($CFG->dirroot.'/local/search/update.php');
-        mtrace("--ADD-------");
-        include($CFG->dirroot.'/local/search/add.php');
-        mtrace("------------");
-        mtrace('done');
-
-        // Set back normal values for php limits.
-    } catch (Exception $ex) {
-        mtrace('Fatal exception from Lucene subsystem. Search engine may not have been updated.');
-        mtrace($ex);
-    }
+    $indexer = new \local_search\indexer();
+    return $indexer->update($doctype);
 }
 
 function local_search_filter_extended_chars($text) {

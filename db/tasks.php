@@ -25,14 +25,18 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$tasks = array(
-    array(
+// Abusive PSR12 rule : adds useless spaces in string concatenation.
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
+
+$tasks = [
+    [
         'classname' => 'local_search\task\update_index_task',
         'blocking' => 0,
         'minute' => '30',
         'hour' => '23',
         'day' => '*',
         'month' => '*',
-        'dayofweek' => '*'
-    ),
-);
+        'dayofweek' => '*',
+    ],
+];

@@ -43,6 +43,11 @@
  *   All articles written by Helen Foster
  *
  */
+
+// Abusive PSR12 rule : adds useless spaces in string concatenation.
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
+
 require('../../config.php');
 require_once($CFG->dirroot.'/local/search/lib.php');
 require_once($CFG->dirroot.'/local/search/querylib.php');
@@ -55,7 +60,7 @@ $querystring = optional_param('query_string', optional_param('q', '', PARAM_CLEA
 
 $SESSION->lastsearch = $querystring;
 
-$url = new moodle_url('/local/search/query.php', array('query_string' => $querystring));
+$url = new moodle_url('/local/search/query.php', ['query_string' => $querystring]);
 $PAGE->set_url($url);
 
 $context = context_system::instance();
@@ -65,10 +70,12 @@ if ($CFG->forcelogin) {
     require_login();
 }
 
+require_capability('local/search:query', $context);
+
 $config = get_config('local_search');
 
 if (empty($config->enable)) {
-    print_error('globalsearchdisabled', 'local_search');
+    throw new moodle_exception('globalsearchdisabled', 'local_search');
 }
 
 $adv = new StdClass();
@@ -111,7 +118,7 @@ if ($advanced) {
     $querystring = '';
 
     // Get all available module types adding third party modules.
-    $moduletypes = array_merge(array('all'), array_values(search_get_document_types()));
+    $moduletypes = array_merge(['all'], array_values(search_get_document_types()));
     $moduletypes = array_merge($moduletypes, array_values(search_get_document_types('X_SEARCH_TYPE')));
     $adv->module = in_array($adv->module, $moduletypes) ? $adv->module : 'all';
 
@@ -160,7 +167,7 @@ if ($pagenum < 1) {
 }
 
 // Run the query against the index ensuring internal coding works in UTF-8.
-Zend_Search_Lucene_Analysis_Analyzer::setDefault(new Zend_Search_Lucene_Analysis_Analyzer_Common_Utf8_CaseInsensitive());
+\local_search\indexer::set_analyzer();
 $sq = new SearchQuery(local_search_filter_extended_chars($querystring), $pagenum, 10, false);
 
 if (!$site = get_site()) {
@@ -235,6 +242,11 @@ echo '</div>';
 
 echo $OUTPUT->box_end();
 
+// A malformed query (unbalanced parenthesis, misplaced wildcard...) is reported instead of crashing the page.
+if ($sq->is_valid_index() && $sq->get_error()) {
+    echo $OUTPUT->notification(get_string('invalidquery', 'local_search'), 'notifyproblem');
+}
+
 // Prints all the results in a box.
 
 if ($sq->is_valid()) {
@@ -267,28 +279,28 @@ if ($sq->is_valid()) {
 
         foreach ($hits as $listing) {
 
-            $coursename = $DB->get_field('course', 'fullname', array('id' => $listing->courseid));
+            $coursename = format_string(
+                $DB->get_field('course', 'fullname', ['id' => $listing->courseid]), true, ['context' => $context]
+            );
             if ($listing->doctype == 'user') {
                 // A special handle for users.
-                $user = $DB->get_record('user', array('id' => $listing->userid));
+                $user = $DB->get_record('user', ['id' => $listing->userid]);
                 $listing->icon = $OUTPUT->user_picture($user);
-            } if ($listing->doctype == 'course') {
+            } else if ($listing->doctype == 'course') {
                 $listing->icon = $OUTPUT->pix_icon('i/course', $coursename, 'core');
             } else {
                 $iconpath = $OUTPUT->image_url('icon', $listing->doctype);
                 $listing->icon = '<img align="top" src="'.$iconpath.'" class="activityicon" alt=""/>';
             }
             $courseword = mb_convert_case(get_string('course', 'moodle'), MB_CASE_LOWER, 'UTF-8');
-            $listing->course = ($listing->doctype != 'user') ? '<strong> ('.$courseword.': \''.$coursename.'\')</strong>' : '';
+            $listing->course = ($listing->doctype != 'user') ? '<strong> ('.$courseword.': \''.s($coursename).'\')</strong>' : '';
 
-            $searchableinstance = $searchables[$listing->doctype];
-            if ($searchableinstance->location == 'internal') {
-                include_once($CFG->dirroot.'/local/search/documents/'.$listing->doctype.'_document.php');
-            } else {
-                include_once($CFG->dirroot.'/'.$searchableinstance->location.'/'.$listing->doctype.'/search_document.php');
+            if (array_key_exists($listing->doctype, $searchables)) {
+                $wrapperclass = search_get_wrapper_class($searchables[$listing->doctype], false);
+                if ($wrapperclass) {
+                    $listing->title = $wrapperclass::link_post_processing($listing->title);
+                }
             }
-            $wrapperclass = '\\local_search\\'.$listing->doctype.'_document_wrapper';
-            $listing->title = $wrapperclass::link_post_processing($listing->title);
 
             echo $renderer->search_result($listing);
         }

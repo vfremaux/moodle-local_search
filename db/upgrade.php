@@ -14,21 +14,26 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-defined('MOODLE_INTERNAL') || die();
+// Abusive PSR12 rule : adds useless spaces in string concatenation.
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
 
 function xmldb_local_search_upgrade($oldversion = 0) {
 
     $result = true;
 
-    if ($oldversion >= 2016021300) {
+    if ($oldversion < 2016021300) {
         // Transfer all block settings to local scope.
         $blockconfig = get_config('block_search');
-        foreach ($blockconfig as $key => $value) {
-            if (!in_array($key, array('text', 'button'))) {
-                set_config($key, $value, 'local_config');
-                set_config($key, null, 'block_config');
+        if (!empty($blockconfig)) {
+            foreach ($blockconfig as $key => $value) {
+                if (!in_array($key, ['text', 'button'])) {
+                    set_config($key, $value, 'local_search');
+                    unset_config($key, 'block_search');
+                }
             }
         }
+        upgrade_plugin_savepoint(true, 2016021300, 'local', 'search');
     }
 
     return $result;

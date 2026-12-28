@@ -29,7 +29,10 @@
  * Functions for iterating and retrieving the necessary records are now also included
  * in this file, rather than mod/lesson/lib.php
  */
-defined('MOODLE_INTERNAL') || die();
+
+// Abusive PSR12 rule : adds useless spaces in string concatenation.
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
 
 class local_search_renderer extends plugin_renderer_base {
 
@@ -58,7 +61,7 @@ class local_search_renderer extends plugin_renderer_base {
         $template->authorstr = $authorstr;
         $template->notauthorid = (!empty($listing->author) && !is_numeric($listing->author));
         $template->processedurl = str_replace('DEFAULT_POPUP_SETTINGS', DEFAULT_POPUP_SETTINGS, $listing->url);
-        
+
         return $OUTPUT->render_from_template('local_search/search_result', $template);
     }
 
@@ -66,7 +69,7 @@ class local_search_renderer extends plugin_renderer_base {
         global $OUTPUT;
 
         $template = new StdClass;
-        $template->searchurl = new moodle_url('/local/search/query.php', array('a' => 1));
+        $template->searchurl = new moodle_url('/local/search/query.php', ['a' => 1]);
         $template->staturl = new moodle_url('/local/search/stats.php');
         $template->querystring = $querystring;
 
@@ -75,7 +78,7 @@ class local_search_renderer extends plugin_renderer_base {
 
     public function advanced_form($adv, $moduletypes) {
         global $OUTPUT;
-        
+
         $template = new StdClass;
         $template->mustappear = $adv->mustappear;
         $template->notappear = $adv->notappear;
@@ -84,6 +87,7 @@ class local_search_renderer extends plugin_renderer_base {
         $template->title = $adv->title;
         $template->staturl = new moodle_url('/local/search/stats.php');
         $template->queryurl = new moodle_url('/local/search/query.php');
+        $optionsmenu = [];
         foreach ($moduletypes as $mod) {
             if ($mod != 'all') {
                 if ($mod != 'user' && $mod != 'course') {
@@ -98,14 +102,14 @@ class local_search_renderer extends plugin_renderer_base {
             }
         }
         $template->optionmenu = (html_writer::select($optionsmenu, 'module', $adv->module));
-        
+
         return $OUTPUT->render_from_template('local_search/advanced_form', $template);
     }
 
     public function course_search_form($value) {
         $template = new StdClass;
         $params = [
-            'a' => 1
+            'a' => 1,
         ];
         $template->coursesearchurl = new moodle_url('/local/search/query.php', $params);
         $template->querystring = $value;
