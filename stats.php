@@ -27,6 +27,10 @@
  * Does some diagnostics if you are logged in as an administrator.
  */
 
+// Abusive PSR12 rule : adds useless spaces in string concatenation.
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
+
 require('../../config.php');
 require_once($CFG->dirroot.'/local/search/lib.php');
 

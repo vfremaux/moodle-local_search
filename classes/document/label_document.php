@@ -28,7 +28,12 @@
  * document handling for labels
  * This file contains the mapping between a label and it's indexable counterpart.
  */
+
 namespace local_search\document;
+
+// Abusive PSR12 rule : adds useless spaces in string concatenation.
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
 
 use local_search\document;
 use StdClass;

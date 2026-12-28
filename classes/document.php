@@ -26,12 +26,15 @@
  * Base search document from which other module/block types can
  * extend.
  */
+
 namespace local_search;
+
+// Abusive PSR12 rule : adds useless spaces in string concatenation.
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
 
 use Zend_Search_Lucene_Document;
 use Zend_Search_Lucene_field;
-
-defined('MOODLE_INTERNAL') || die();
 
 abstract class document extends Zend_Search_Lucene_Document {
     /**

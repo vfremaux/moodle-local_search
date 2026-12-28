@@ -28,4 +28,12 @@
  * Redirects to query.php, because that is the most likely place a
  * user intended to go to when typing moodle.site/search
  */
+
+// Abusive PSR12 rule : adds useless spaces in string concatenation.
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
+
+// This is an entry point : config.php is loaded by query.php.
+// phpcs:disable moodle.Files.MoodleInternal.MoodleInternalGlobalState
+
 require('query.php');

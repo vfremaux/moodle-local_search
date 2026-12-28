@@ -32,7 +32,12 @@
  * Functions for iterating and retrieving the necessary records are now also included
  * in this file, rather than mod/resource/lib.php
  */
+
 namespace local_search\document;
+
+// Abusive PSR12 rule : adds useless spaces in string concatenation.
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
 
 use context_course;
 use context_module;

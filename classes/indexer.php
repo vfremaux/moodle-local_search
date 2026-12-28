@@ -22,7 +22,12 @@
  * @copyright 2026 Valery Fremaux
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
  */
+
 namespace local_search;
+
+// Abusive PSR12 rule : adds useless spaces in string concatenation.
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
 
 use IndexDBControl;
 use Throwable;

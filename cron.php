@@ -28,6 +28,11 @@
  * Major chages in this review is passing the xxxx_db_names return to
  * multiple arity to handle multiple document types modules
  */
+
+// Abusive PSR12 rule : adds useless spaces in string concatenation.
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
+
 require('../../config.php');
 require_once($CFG->dirroot.'/local/search/lib.php');
 

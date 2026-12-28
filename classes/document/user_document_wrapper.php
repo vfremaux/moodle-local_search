@@ -27,7 +27,12 @@
  *
  * special (EXTRA) document handling for user related data
  */
+
 namespace local_search\document;
+
+// Abusive PSR12 rule : adds useless spaces in string concatenation.
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
 
 use context_course;
 use context_module;

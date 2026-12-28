@@ -116,3 +116,11 @@ Indexing (a complete reindexing is required) : a single \local_search\indexer cl
 =============== 2026111700 (X.X.0007) :
 
 Runtime errors found while indexing (a complete reindexing is required) : undefined variables in the user documents, course teachers and graders, and the htm and odt converters. The docx converter now runs its own command, the ppt converter respects the size limit. Fatal errors fixed in the blog entry access check, and when the search is disabled (print_error). The unused search_escape_string() function is removed. Fatal error fixed when the results contain an assignment, and the date of chat results is now correct.
+
+=============== 2026111700 (X.X.0008) :
+
+Coding style: the PSR12 operator spacing rules are now disabled at the top of the PHP files, as string concatenations are
+written without spaces. No functional change.
+Coding style: the header docblock of the PHP files is now followed by a single blank line.
+Coding style: useless MOODLE_INTERNAL checks are removed from the PHP files that only declare a class.
+Coding style: MOODLE_INTERNAL checks are added or moved before the first instruction of the included PHP files.

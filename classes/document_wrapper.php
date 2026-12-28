@@ -26,7 +26,12 @@
  * Base search document from which other module/block types can
  * extend.
  */
+
 namespace local_search;
+
+// Abusive PSR12 rule : adds useless spaces in string concatenation.
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
+// phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
 
 use StdClass;
 use moodle_url;
