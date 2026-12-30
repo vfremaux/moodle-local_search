@@ -19,8 +19,8 @@
  *
  * @package local_search
  * @author Valery Fremaux [valery.fremaux@gmail.com] > 1.8
- * @contributor Tatsuva Shirai 20090530
- * @date 2008/03/31
+ * Contributor: Tatsuva Shirai 20090530
+ * Date 2008/03/31
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
  *
  * document handling for chat activity module
@@ -29,6 +29,7 @@
  * Functions for iterating and retrieving the necessary records are now also included
  * in this file, rather than mod/chat/lib.php
  *
+ * @copyright 2026 Valery Fremaux
  */
 
 namespace local_search\document;
@@ -36,6 +37,7 @@ namespace local_search\document;
 // Abusive PSR12 rule : adds useless spaces in string concatenation.
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
+// phpcs:disable moodle.Commenting.ValidTags.Invalid
 
 use local_search\document_wrapper;
 use moodle_url;
@@ -71,6 +73,8 @@ class chat_document_wrapper extends document_wrapper {
      * @param int $fromtime
      * @param int $totime
      * @return array of session tracks
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+     * @SuppressWarnings(PHPMD.NPathComplexity)
      */
     protected static function get_session_tracks($chatid, $fromtime = 0, $totime = 0) {
         global $DB;

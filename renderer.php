@@ -18,9 +18,8 @@
  * Global Search Engine for Moodle
  *
  * @package local_search
- * @category local
  * @author Michael Campanis (mchampan) [cynnical@gmail.com], Valery Fremaux [valery.fremaux@gmail.com] > 1.8
- * @contributor Tatsuva Shirai 20090530
+ * Contributor: Tatsuva Shirai 20090530
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
  *
  * document handling for lesson activity module
@@ -28,14 +27,23 @@
  *
  * Functions for iterating and retrieving the necessary records are now also included
  * in this file, rather than mod/lesson/lib.php
+ * @copyright 2026 Valery Fremaux
  */
 
 // Abusive PSR12 rule : adds useless spaces in string concatenation.
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
 
+/**
+ * Local search renderer class.
+ */
 class local_search_renderer extends plugin_renderer_base {
 
+    /**
+     * Search result.
+     * @param mixed $listing
+     * @return mixed
+     */
     public function search_result($listing) {
         global $OUTPUT;
 
@@ -65,6 +73,11 @@ class local_search_renderer extends plugin_renderer_base {
         return $OUTPUT->render_from_template('local_search/search_result', $template);
     }
 
+    /**
+     * Simple form.
+     * @param mixed $querystring
+     * @return mixed
+     */
     public function simple_form($querystring) {
         global $OUTPUT;
 
@@ -76,6 +89,12 @@ class local_search_renderer extends plugin_renderer_base {
         return $OUTPUT->render_from_template('local_search/simple_form', $template);
     }
 
+    /**
+     * Advanced form.
+     * @param mixed $adv
+     * @param array $moduletypes
+     * @return mixed
+     */
     public function advanced_form($adv, $moduletypes) {
         global $OUTPUT;
 
@@ -106,6 +125,11 @@ class local_search_renderer extends plugin_renderer_base {
         return $OUTPUT->render_from_template('local_search/advanced_form', $template);
     }
 
+    /**
+     * Course search form.
+     * @param mixed $value
+     * @return mixed
+     */
     public function course_search_form($value) {
         $template = new StdClass;
         $params = [

@@ -14,6 +14,14 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
+/**
+ * Global settings of the local_search plugin.
+ *
+ * @package local_search
+ * @copyright 2026 Valery Fremaux
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
 defined('MOODLE_INTERNAL') || die();
 
 // Abusive PSR12 rule : adds useless spaces in string concatenation.
@@ -28,17 +36,6 @@ if ($hassiteconfig) {
 
     $defaultfiletypes = "PDF,TXT,HTML,PPT,XML,DOC,HTM,DOCX";
 
-    /*
-    $convertoptions = array(
-        '-1' => get_string('fromutf', 'local_search'),
-        '0' => get_string('nochange', 'local_search'),
-        '1' => get_string('toutf', 'local_search'),
-    );
-    $key = 'local_search/utf8dir';
-    $label = get_string('configutf8transcoding', 'local_search');
-    $desc = get_string('configutf8transcoding_desc', 'local_search');
-    $settings->add(new admin_setting_configselect($key, $label, $desc, 0, $convertoptions));
-    */
 
     $key = 'local_search/softlock';
     $label = get_string('configusingsoftlock', 'local_search');

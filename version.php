@@ -19,8 +19,9 @@
  *
  * @package local_search
  * @author Michael Champanis (mchampan) [cynnical@gmail.com], Valery Fremaux [valery.fremaux@gmail.com] > 1.8
- * @date 2008/03/31
+ * Date 2008/03/31
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
+ * @copyright 2026 Valery Fremaux
  */
 
 defined('MOODLE_INTERNAL') || die();
@@ -37,5 +38,5 @@ $plugin->release = '4.5.0 (Build 2026111700)';
 $plugin->supported = [403, 405];
 
 // Non moodle attributes.
-$plugin->codeincrement = '4.5.0008';
+$plugin->codeincrement = '4.5.0009';
 $plugin->privacy = 'public';

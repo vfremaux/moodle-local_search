@@ -15,10 +15,12 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
+ * Capabilities definition of the local_search plugin.
+ *
  * @package    local_search
- * @category   local
  * @author     Valery Fremaux <valery.fremaux@gmail.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @copyright 2026 Valery Fremaux
  */
 
 defined('MOODLE_INTERNAL') || die();

@@ -18,9 +18,8 @@
  * Global Search Engine for Moodle
  *
  * @package local_search
- * @category local
  * @subpackage document_wrappers
- * @contributor Tatsuva Shirai 20090530
+ * Contributor: Tatsuva Shirai 20090530
  * @author Michael Campanis (mchampan) [cynnical@gmail.com], Valery Fremaux [valery.fremaux@gmail.com] > 1.8
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
  *
@@ -30,6 +29,7 @@
  * Functions for iterating and retrieving the necessary records are now also included
  * in this file, rather than mod/forum/lib.php
  *
+ * @copyright 2026 Valery Fremaux
  */
 
 namespace local_search\document;
@@ -37,6 +37,7 @@ namespace local_search\document;
 // Abusive PSR12 rule : adds useless spaces in string concatenation.
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
+// phpcs:disable moodle.Commenting.ValidTags.Invalid
 
 use context;
 use context_course;
@@ -50,6 +51,9 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->dirroot.'/mod/forum/lib.php');
 
+/**
+ * Forum document wrapper class.
+ */
 class forum_document_wrapper extends document_wrapper {
 
     /**
@@ -62,7 +66,7 @@ class forum_document_wrapper extends document_wrapper {
         // Get an additional subentity id dynamically.
         $extravars = func_get_args();
         array_shift($extravars);
-        $postid = array_shift($extravars);
+        array_shift($extravars);
 
         return new moodle_url('/mod/forum/discuss.php', ['d' => $discussionid]);
     }
@@ -170,6 +174,8 @@ class forum_document_wrapper extends document_wrapper {
      * @param group_id the current group used by the user when searching
      * @uses CFG, USER
      * @return true if access is allowed, false elsewhere
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+     * @SuppressWarnings(PHPMD.NPathComplexity)
      */
     public static function check_text_access($path, $itemtype, $thisid, $user, $groupid, $contextid) {
         global $CFG, $DB;

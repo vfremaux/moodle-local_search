@@ -20,10 +20,11 @@
  * @package local_search
  * @subpackage document_wrappers
  * @author Valery Fremaux [valery.fremaux@gmail.com] > 1.8
- * @contributor Tatsuva Shirai 20090530
+ * Contributor: Tatsuva Shirai 20090530
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
  *
  * document handling for assignment activity module
+ * @copyright 2026 Valery Fremaux
  */
 
 namespace local_search\document;
@@ -31,6 +32,7 @@ namespace local_search\document;
 // Abusive PSR12 rule : adds useless spaces in string concatenation.
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
+// phpcs:disable moodle.Commenting.ValidTags.Invalid
 
 use local_search\document_wrapper;
 use moodle_url;
@@ -163,6 +165,7 @@ class assign_document_wrapper extends document_wrapper {
      * @param group_id the current group used by the user when searching
      * @uses CFG
      * @return true if access is allowed, false elsewhere
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
      */
     public static function check_text_access($path, $itemtype, $thisid, $user, $groupid, $contextid) {
         global $CFG, $DB;
@@ -239,6 +242,8 @@ class assign_document_wrapper extends document_wrapper {
      * Builds the document of a submitted file, if file indexing is enabled and the file can be converted to text.
      * @param int $fileid
      * @return \local_search\document|null
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+     * @SuppressWarnings(PHPMD.NPathComplexity)
      */
     protected static function get_submission_document($fileid) {
         global $DB;

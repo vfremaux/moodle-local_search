@@ -18,14 +18,14 @@
  * Global Search Engine for Moodle
  *
  * @package local_search
- * @category local
  * @subpackage document_wrappers
  * @author Valery Fremaux [valery.fremaux@gmail.com] > 1.8
- * @contributor Tatsuva Shirai 20090530
- * @date 2008/03/31
+ * Contributor: Tatsuva Shirai 20090530
+ * Date 2008/03/31
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
  *
  * special (EXTRA) document handling for user related data
+ * @copyright 2026 Valery Fremaux
  */
 
 namespace local_search\document;
@@ -33,6 +33,7 @@ namespace local_search\document;
 // Abusive PSR12 rule : adds useless spaces in string concatenation.
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
+// phpcs:disable moodle.Commenting.ValidTags.Invalid
 
 use context_course;
 use context_module;
@@ -48,6 +49,9 @@ defined('MOODLE_INTERNAL') || die();
 require_once($CFG->dirroot.'/blog/lib.php');
 require_once($CFG->dirroot.'/user/lib.php');
 
+/**
+ * User document wrapper class.
+ */
 class user_document_wrapper extends document_wrapper {
 
     /**
@@ -164,6 +168,7 @@ class user_document_wrapper extends document_wrapper {
      * @param group_id the current group used by the user when searching
      * @uses CFG
      * @return true if access is allowed, false elsewhere
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
      */
     public static function check_text_access($path, $itemtype, $thisid, $user, $groupid, $contextid) {
         global $CFG, $DB;

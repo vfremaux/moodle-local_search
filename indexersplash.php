@@ -18,14 +18,14 @@
  * Global Search Engine for Moodle
  *
  * @package local_search
- * @category local
  * @author Michael Champanis (mchampan) [cynnical@gmail.com], Valery Fremaux [valery.fremaux@gmail.com] > 1.8
- * @date 2008/03/31
+ * Date 2008/03/31
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
  *
  * This file serves as a splash-screen (entry page) to the indexer script -
  * it is in place to prevent accidental reindexing which can lead to a loss
  * of time, amongst other things.
+ * @copyright 2026 Valery Fremaux
  */
 
 // Abusive PSR12 rule : adds useless spaces in string concatenation.

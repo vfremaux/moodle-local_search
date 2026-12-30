@@ -18,13 +18,13 @@
  * Global Search Engine for Moodle
  *
  * @package local_search
- * @category local
  * @author Michael Champanis (mchampan) [cynnical@gmail.com], Valery Fremaux [valery.fremaux@gmail.com] > 1.8
- * @date 2008/03/31
+ * Date 2008/03/31
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
  *
  * Prints some basic statistics about the current index.
  * Does some diagnostics if you are logged in as an administrator.
+ * @copyright 2026 Valery Fremaux
  */
 
 // Abusive PSR12 rule : adds useless spaces in string concatenation.
@@ -178,9 +178,9 @@ $table->data[] = [$documentsindatabasestr, $indexinfo->dbcount];
 
 foreach ($indexinfo->types as $key => $value) {
     if ($key != 'course') {
-        $table->data[] = [get_string('documentsfor', 'local_search') . " '".get_string('modulenameplural', $key)."'", $value];
+        $table->data[] = [get_string('documentsfor', 'local_search')." '".get_string('modulenameplural', $key)."'", $value];
     } else {
-        $table->data[] = [get_string('documentsfor', 'local_search') . " '".get_string('courses')."'", $value];
+        $table->data[] = [get_string('documentsfor', 'local_search')." '".get_string('courses')."'", $value];
     }
 }
 

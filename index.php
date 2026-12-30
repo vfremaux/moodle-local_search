@@ -17,16 +17,17 @@
 /**
  * Global Search Engine for Moodle
  *
- * @package search
+ * @package local_search
  * @category core
  * @subpackage search_engine
  * @author Michael Champanis (mchampan) [cynnical@gmail.com], Valery Fremaux [valery.fremaux@gmail.com] > 1.8
- * @date 2008/03/31
+ * Date 2008/03/31
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
  *
  * Entry page for /search
  * Redirects to query.php, because that is the most likely place a
  * user intended to go to when typing moodle.site/search
+ * @copyright 2026 Valery Fremaux
  */
 
 // Abusive PSR12 rule : adds useless spaces in string concatenation.

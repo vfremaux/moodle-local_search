@@ -20,10 +20,11 @@
  * @package local_search
  * @subpackage document_wrappers
  * @author Valery Fremaux [valery.fremaux@gmail.com] > 1.8
- * @contributor Tatsuva Shirai 20090530
+ * Contributor: Tatsuva Shirai 20090530
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
  *
  * document handling for assignment activity module
+ * @copyright 2026 Valery Fremaux
  */
 
 namespace local_search\document;

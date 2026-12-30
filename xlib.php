@@ -18,6 +18,14 @@
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
 
+/**
+ * Local search get course search form.
+ * @param mixed $value
+ * @return mixed
+ * @copyright 2026 Valery Fremaux
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @package local_search
+ */
 function local_search_get_course_search_form($value) {
     global $PAGE;
 

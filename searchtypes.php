@@ -18,13 +18,13 @@
  * Global Search Engine for Moodle
  *
  * @package local_search
- * @category local
  * @author Michael Champanis (mchampan) [cynnical@gmail.com], Valery Fremaux [valery.fremaux@gmail.com] > 1.8
- * @date 2008/03/31
+ * Date 2008/03/31
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
  *
  * Searcheable types
  * to disable a type, just comment the two declaration lines for that type
+ * @copyright 2026 Valery Fremaux
  */
 
 // Abusive PSR12 rule : adds useless spaces in string concatenation.

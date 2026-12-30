@@ -19,13 +19,14 @@
  *
  * @package local_search
  * @author Michael Champanis (mchampan) [cynnical@gmail.com], Valery Fremaux [valery.fremaux@gmail.com] > 1.8
- * @date 2008/03/31
+ * Date 2008/03/31
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
  *
  * General function library
  *
  * This file must not contain any PHP 5, because it is used to test for PHP 5
  * itself, and needs to be able to be executed on PHP 4 installations.
+ * @copyright 2026 Valery Fremaux
  */
 
 defined('MOODLE_INTERNAL') || die();
@@ -33,6 +34,7 @@ defined('MOODLE_INTERNAL') || die();
 // Abusive PSR12 rule : adds useless spaces in string concatenation.
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
+// phpcs:disable moodle.Commenting.ValidTags.Invalid
 
 define('SEARCH_INDEX_PATH', "{$CFG->dataroot}/search");
 define('SEARCH_DATABASE_TABLE', 'local_search_documents');
@@ -47,6 +49,10 @@ require_once($CFG->dirroot.'/local/search/searchtypes.php');
  * @param boolean $namelist if true, only returns list of names of searchable items
  * @param boolean $verbose if true, prints a discovering status
  * @return an array of names or an array of type descriptors
+ * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+ * @SuppressWarnings(PHPMD.NPathComplexity)
+ * @SuppressWarnings(PHPMD.ExcessiveMethodLength)
+ * @SuppressWarnings(PHPMD.BooleanArgumentFlag)
  */
 function search_collect_searchables($namelist = false, $verbose = false) {
     global $CFG, $DB;
@@ -57,11 +63,11 @@ function search_collect_searchables($namelist = false, $verbose = false) {
         return $namelist ? $cache[1] : $cache[0];
     }
 
-    $searchables = array();
-    $searchablesnames = array();
+    $searchables = [];
+    $searchablesnames = [];
     $searchabletypes = array_values(search_get_document_types());
 
-    // Add courses
+    // Add courses.
     $courseobj = new StdClass;
     $courseobj->name = 'course';
     $courseobj->location = 'internal';
@@ -69,7 +75,7 @@ function search_collect_searchables($namelist = false, $verbose = false) {
     $searchablesnames[] = 'course';
 
     // Get all installed modules.
-    if ($mods = $DB->get_records('modules', array(), 'name', 'id,name')) {
+    if ($mods = $DB->get_records('modules', [], 'name', 'id,name')) {
 
         foreach ($mods as $mod) {
             if (in_array($mod->name, $searchabletypes)) {
@@ -90,8 +96,8 @@ function search_collect_searchables($namelist = false, $verbose = false) {
     }
 
     // Collects blocks as indexable information may be found in blocks either.
-    if ($blocks = $DB->get_records('block', array(), 'name', 'id,name')) {
-        $blockssearchables = array();
+    if ($blocks = $DB->get_records('block', [], 'name', 'id,name')) {
+        $blockssearchables = [];
 
         // Prepend the "block_" prefix to discriminate document type plugins.
         foreach ($blocks as $block) {
@@ -119,7 +125,7 @@ function search_collect_searchables($namelist = false, $verbose = false) {
 
     // Collects indexable information that may be found in local components.
     if ($locals = glob($CFG->dirroot.'/local/*')) {
-        $localsearchables = array();
+        $localsearchables = [];
 
         // Prepend the "local_" prefix to discriminate document type plugins.
         foreach ($locals as $localpath) {
@@ -205,6 +211,7 @@ function search_get_searchable_component($searchable) {
  * @param object $searchable a searchable descriptor as given by search_collect_searchables()
  * @param bool $verbose if true, reports unresolved wrappers.
  * @return string the fully qualified class name, or null if the wrapper cannot be resolved.
+ * @SuppressWarnings(PHPMD.BooleanArgumentFlag)
  */
 function search_get_wrapper_class($searchable, $verbose = true) {
     if ($searchable->location == 'internal') {
@@ -229,7 +236,7 @@ function search_get_wrapper_class($searchable, $verbose = true) {
  * @return an array of type labels
  */
 function search_get_document_types($prefix = 'SEARCH_TYPE_') {
-    $ret = array();
+    $ret = [];
     foreach (get_defined_constants() as $key => $value) {
         if (preg_match("/^{$prefix}/", $key)) {
             $ret[$key] = $value;
@@ -248,12 +255,12 @@ function search_get_document_types($prefix = 'SEARCH_TYPE_') {
  * information.
  */
 function search_get_additional_modules() {
-    $extras = array(/* additional keywords go here */);
+    $extras = [/* additional keywords go here */];
     if (defined('SEARCH_EXTRAS')) {
         $extras = explode(',', SEARCH_EXTRAS);
     }
 
-    $ret = array();
+    $ret = [];
     $temp = new StdClass;
     foreach ($extras as $extra) {
         $temp->name = $extra;
@@ -276,6 +283,8 @@ function search_shorten_url($url, $length = 30) {
  * simple timer function, on first call, records a current microtime stamp, outputs result on 2nd call
  * @param cli an output formatting switch
  * @return void
+ * @SuppressWarnings(PHPMD.BooleanArgumentFlag)
+ * @SuppressWarnings(PHPMD.LongVariable)
  */
 function search_stopwatch($cli = false) {
     static $searchscriptstarttime = null;
@@ -302,6 +311,8 @@ function search_stopwatch($cli = false) {
  * @param string $objectdocumentclass the document class name that must be instanciated
  * @param string $getsingle if true, returns the single pseudo_document. If false, will add the document to the document array.
  * @return a search document when unique or false if failure.
+ * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+ * @SuppressWarnings(PHPMD.BooleanArgumentFlag)
  */
 function search_get_physical_file(&$documents, &$file, &$object, $contextid, $objectdocumentclass, $getsingle = false) {
     global $CFG;
@@ -378,6 +389,11 @@ function search_update($doctype = null) {
     return $indexer->update($doctype);
 }
 
+/**
+ * Local search filter extended chars.
+ * @param string $text
+ * @return mixed
+ */
 function local_search_filter_extended_chars($text) {
 
     $text = mb_ereg_replace('é', 'e', $text);

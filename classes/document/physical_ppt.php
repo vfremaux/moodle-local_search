@@ -15,13 +15,17 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
+ * Physical ppt of the local_search plugin.
+ *
+ * Physical ppt of the local_search plugin.
+ *
  * Global Search Engine for Moodle
  *
  * @package local_search
  * @subpackage document_wrappers
  * @author Valery Fremaux [valery.fremaux@gmail.com] > 1.8
- * @contributor Tatsuva Shirai 20090530
- * @date 2008/03/31
+ * Contributor: Tatsuva Shirai 20090530
+ * Date 2008/03/31
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
  *
  * this is a format handler for getting text out of a proprietary binary format
@@ -37,6 +41,7 @@
  * text ends on a new sequence start, or on a 00 00 NULL UTF-16 end of stream
  *
  * based on these following rules, here is a little empiric texte extractor for PPT
+ * @copyright 2026 Valery Fremaux
  */
 
 // Abusive PSR12 rule : adds useless spaces in string concatenation.

@@ -28,6 +28,7 @@ namespace local_search;
 // Abusive PSR12 rule : adds useless spaces in string concatenation.
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
+// phpcs:disable moodle.Commenting.ValidTags.Invalid
 
 use IndexDBControl;
 use Throwable;
@@ -47,6 +48,9 @@ require_once($CFG->dirroot.'/local/search/indexlib.php');
 /**
  * Builds the whole index or maintains it incrementally. All writing operations on the index go through
  * this class, which guarantees that only one process writes in the index at a time.
+ * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
+ * @SuppressWarnings(PHPMD.CouplingBetweenObjects)
+ * @SuppressWarnings(PHPMD.BooleanArgumentFlag)
  */
 class indexer {
 
@@ -305,6 +309,8 @@ class indexer {
      * @param string $name the document type
      * @param string $wrapperclass
      * @param array $definition [id field, table, created field, modified field, item type, restriction, joins]
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+     * @SuppressWarnings(PHPMD.NPathComplexity)
      */
     protected function update_definition($name, $wrapperclass, array $definition) {
         global $DB;

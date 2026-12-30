@@ -18,9 +18,8 @@
  * Global Search Engine for Moodle
  *
  * @package local_search
- * @category local
  * @subpackage document_wrappers
- * @contributor Tatsuva Shirai 20090530
+ * Contributor: Tatsuva Shirai 20090530
  * @author Michael Campanis (mchampan) [cynnical@gmail.com], Valery Fremaux [valery.fremaux@gmail.com] > 1.8
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
  *
@@ -30,6 +29,7 @@
  * Functions for iterating and retrieving the necessary records are now also included
  * in this file, rather than mod/forum/lib.php
  *
+ * @copyright 2026 Valery Fremaux
  */
 
 namespace local_search\document;

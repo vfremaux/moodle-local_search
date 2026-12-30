@@ -18,11 +18,10 @@
  * Global Search Engine for Moodle
  *
  * @package local_search
- * @category local
  * @subpackage document_wrappers
  * @author Valery Fremaux [valery.fremaux@gmail.com] > 1.8
- * @contributor Tatsuva Shirai 20090530
- * @date 2008/03/31
+ * Contributor: Tatsuva Shirai 20090530
+ * Date 2008/03/31
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
  *
  * document handling for chat activity module
@@ -31,6 +30,7 @@
  * Functions for iterating and retrieving the necessary records are now also included
  * in this file, rather than mod/chat/lib.php
  *
+ * @copyright 2026 Valery Fremaux
  */
 
 namespace local_search\document;
@@ -38,6 +38,7 @@ namespace local_search\document;
 // Abusive PSR12 rule : adds useless spaces in string concatenation.
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
+// phpcs:disable moodle.Commenting.ValidTags.Invalid
 
 use StdClass;
 use local_search\document;
@@ -82,7 +83,7 @@ class course_document extends document {
         $doc->contents = $courseobj->summary;
         $doc->url = course_document_wrapper::make_link($courseid);
 
-        // course specific information; optional.
+        // Course specific information; optional.
         $data = new StdClass();
         $data->graders = '';
         if (!empty($courseobj->graders)) {

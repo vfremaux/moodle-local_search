@@ -18,15 +18,15 @@
  * Global Search Engine for Moodle
  *
  * @package local_search
- * @category local
  * @author Michael Champanis (mchampan) [cynnical@gmail.com], Valery Fremaux [valery.fremaux@gmail.com] > 1.8
- * @date 2008/03/31
+ * Date 2008/03/31
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
  *
  * Asynchronous adder for new indexable contents
  *
  * Major chages in this review is passing the xxxx_db_names return to
  * multiple arity to handle multiple document types modules
+ * @copyright 2026 Valery Fremaux
  */
 
 // Abusive PSR12 rule : adds useless spaces in string concatenation.

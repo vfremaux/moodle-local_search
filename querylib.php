@@ -18,10 +18,10 @@
  * Global Search Engine for Moodle
  *
  * @package local_search
- * @category local
  * @author Michael Champanis (mchampan) [cynnical@gmail.com], Valery Fremaux [valery.fremaux@gmail.com] > 1.8
- * @date 2008/03/31
+ * Date 2008/03/31
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
+ * @copyright 2026 Valery Fremaux
  */
 
 defined('MOODLE_INTERNAL') || die();
@@ -29,6 +29,7 @@ defined('MOODLE_INTERNAL') || die();
 // Abusive PSR12 rule : adds useless spaces in string concatenation.
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
+// phpcs:disable moodle.Commenting.ValidTags.Invalid
 
 require_once($CFG->dirroot.'/local/search/Zend/Search/Lucene.php');
 
@@ -39,39 +40,67 @@ define('DEFAULT_POPUP_SETTINGS', "\"menubar=0,location=0,scrollbars,resizable,wi
  */
 class SearchResult {
 
+    /** @var string Url. */
     public $url;
+    /** @var string Title. */
     public $title;
+    /** @var mixed Doctype. */
     public $doctype;
+    /** @var mixed Author. */
     public $author;
+    /** @var mixed Score. */
     public $score;
+    /** @var mixed Number. */
     public $number;
+    /** @var int Courseid. */
     public $courseid;
 }
 
 /**
  * Represents a single query with results
  *
+ * @SuppressWarnings(PHPMD.BooleanArgumentFlag)
  */
 class SearchQuery {
 
-    private $index,
-            $term,
-            $pagenumber,
-            $cache,
-            $validquery,
-            $validindex,
-            $results,
-            $results_per_page,
-            $total_results = 0,
-            $queryerror = '',
-            $courseaccess = [];
+    /** @var mixed Index. */
+    private $index;
+
+    /** @var mixed Term. */
+    private $term;
+
+    /** @var mixed Pagenumber. */
+    private $pagenumber;
+
+    /** @var mixed Cache. */
+    private $cache;
+
+    /** @var mixed Validquery. */
+    private $validquery;
+
+    /** @var mixed Validindex. */
+    private $validindex;
+
+    /** @var array Results. */
+    private $results;
+
+    /** @var mixed Results per page. */
+    private $results_per_page;
+
+    /** @var array Total results. */
+    private $total_results = 0;
+
+    /** @var mixed Queryerror. */
+    private $queryerror = '';
+
+    /** @var array Courseaccess. */
+    private $courseaccess = [];
 
     /**
      * constructor records query parameters
      *
      */
     public function __construct($term = '', $page = 1, $resultsperpage = 10, $cache = false) {
-        global $CFG;
 
         $this->term       = $term;
         $this->pagenumber = max(1, (int)$page);
@@ -115,7 +144,7 @@ class SearchQuery {
         if ($this->validquery && $this->validindex) {
             $this->results = $this->get_results();
         } else {
-            $this->results = array();
+            $this->results = [];
         }
     }
 
@@ -131,6 +160,7 @@ class SearchQuery {
      * do the effective collection of results
      * @param boolean $all
      * @uses USER
+     * @SuppressWarnings(PHPMD.UnusedFormalParameter)
      */
     private function process_results($all = false) {
         global $USER;
@@ -242,7 +272,7 @@ class SearchQuery {
 
         // Back is disabled if we're on page 1.
         if ($page > 1) {
-            $queryurl = new moodle_url('/local/search/query.php', array('query_string' => $query, 'page' => $page - 1));
+            $queryurl = new moodle_url('/local/search/query.php', ['query_string' => $query, 'page' => $page - 1]);
             $ret .= '<a href="'.$queryurl.'">&lt; '.$back.'</a>&nbsp;';
         } else {
             $ret .= "&lt; {$back}&nbsp;";
@@ -253,14 +283,14 @@ class SearchQuery {
             if ($page == $i) {
                 $ret .= "($i)&nbsp;";
             } else {
-                $queryurl = new moodle_url('/local/search/query.php', array('query_string' => $query, 'page' => $i));
+                $queryurl = new moodle_url('/local/search/query.php', ['query_string' => $query, 'page' => $i]);
                 $ret .= '<a href="'.$queryurl.'">'.$i.'</a>&nbsp;';
             }
         }
 
         // Next disabled if we're on the last page.
         if ($page < $pages) {
-            $queryurl = new moodle_url('/local/search/query.php', array('query_string' => $query, 'page' => $page + 1));
+            $queryurl = new moodle_url('/local/search/query.php', ['query_string' => $query, 'page' => $page + 1]);
             $ret .= '<a href="'.$queryurl.'">'.$next.' &gt;</a>&nbsp;';
         } else {
             $ret .= "{$next} &gt;&nbsp;";
@@ -295,17 +325,18 @@ class SearchQuery {
      * @param item_type a subclassing information for complex module data models
      * @uses CFG
      * // TODO reorder parameters more consistently
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
      */
     private function can_display(&$user, $thisid, $doctype, $courseid, $groupid, $path, $itemtype, $contextid, &$searchables) {
-        global $CFG, $DB;
+        global $DB;
 
-       /**
-        * course related checks
-        */
-       // Admins can see everything, anyway.
-       if (has_capability('moodle/site:config', context_system::instance())) {
-           return true;
-       }
+        /*
+         * course related checks
+         */
+        // Admins can see everything, anyway.
+        if (has_capability('moodle/site:config', context_system::instance())) {
+            return true;
+        }
 
         // The context holding the information must still exist (module, course or user deleted since indexing).
         if (!empty($contextid) && !context::instance_by_id($contextid, IGNORE_MISSING)) {
@@ -328,7 +359,7 @@ class SearchQuery {
             }
         }
 
-        /**
+        /*
          * final checks
          */
         // Then give back indexing data to the module for local check.
@@ -357,7 +388,7 @@ class SearchQuery {
      *
      */
     public function is_valid() {
-        return ($this->validquery and $this->validindex);
+        return ($this->validquery && $this->validindex);
     }
 
     /**

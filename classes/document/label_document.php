@@ -18,15 +18,15 @@
  * Global Search Engine for Moodle
  *
  * @package local_search
- * @category local
  * @subpackage document_wrappers
  * @author Valery Fremaux [valery.fremaux@gmail.com] > 1.9
- * @contributor Tatsuva Shirai 20090530
- * @date 2008/03/31
+ * Contributor: Tatsuva Shirai 20090530
+ * Date 2008/03/31
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
  *
  * document handling for labels
  * This file contains the mapping between a label and it's indexable counterpart.
+ * @copyright 2026 Valery Fremaux
  */
 
 namespace local_search\document;

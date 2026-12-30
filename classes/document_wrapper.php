@@ -19,12 +19,13 @@
  *
  * @package local_search
  * @author Michael Campanis (mchampan) [cynnical@gmail.com], Valery Fremaux [valery.fremaux@gmail.com] > 1.8
- * @contributor Tatsuva Shirai on UTF-8 multibyte fixing
- * @date 2008/03/31
+ * Contributor: Tatsuva Shirai on UTF-8 multibyte fixing
+ * Date 2008/03/31
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
  *
  * Base search document from which other module/block types can
  * extend.
+ * @copyright 2026 Valery Fremaux
  */
 
 namespace local_search;
@@ -32,6 +33,7 @@ namespace local_search;
 // Abusive PSR12 rule : adds useless spaces in string concatenation.
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
+// phpcs:disable moodle.Commenting.ValidTags.Invalid
 
 use StdClass;
 use moodle_url;
@@ -43,6 +45,7 @@ use core_text;
 abstract class document_wrapper implements indexable {
     /**
      * If the searchable object is a course module, the module name here.
+     * @var mixed
      */
     protected static $modname;
 
@@ -77,6 +80,7 @@ abstract class document_wrapper implements indexable {
      * @param int $instanceid the of the instance
      * @param int $contextid the context
      * @return a full featured link element as a string
+     * @SuppressWarnings(PHPMD.UnusedFormalParameter)
      */
     public static function make_link($instanceid, $contextid = null) {
         if (!empty(static::$modname)) {

@@ -19,7 +19,7 @@
  *
  * @package local_search
  * @author Michael Champanis (mchampan) [cynnical@gmail.com], Valery Fremaux [valery.fremaux@gmail.com] > 1.8
- * @date 2008/03/31
+ * Date 2008/03/31
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
  *
  * Index info class
@@ -27,6 +27,7 @@
  * Used to retrieve information about an index.
  * Has methods to check for valid database and data directory,
  * and the index itself.
+ * @copyright 2026 Valery Fremaux
  */
 
 defined('MOODLE_INTERNAL') || die();
@@ -43,17 +44,36 @@ require_once($CFG->dirroot.'/local/search/Zend/Search/Lucene.php');
  */
 class IndexInfo {
 
-    private $path,        // Index data directory.
-            $size,        // Size of directory (i.e. the whole index).
-            $filecount,   // Number of files.
-            $indexcount,  // Number of docs in index.
-            $dbcount,     // Number of docs in db.
-            $types,       // Array of [document types => count].
-            $complete,    // Is index completely formed?
-            $time;        // Date index was generated.
+    /** @var mixed Index data directory. */
+    private $path;
 
+    /** @var mixed Size of directory (i.e. the whole index). */
+    private $size;
+
+    /** @var mixed Number of files. */
+    private $filecount;
+
+    /** @var mixed Number of docs in index. */
+    private $indexcount;
+
+    /** @var mixed Number of docs in db. */
+    private $dbcount;
+
+    /** @var mixed Array of [document types => count]. */
+    private $types;
+
+    /** @var mixed Is index completely formed? */
+    private $complete;
+
+    /** @var mixed Date index was generated. */
+    private $time;
+
+    /**
+     * Constructor.
+     * @param string $path
+     */
     public function __construct($path = SEARCH_INDEX_PATH) {
-        global $CFG, $DB;
+        global $DB;
 
         $this->path = $path;
 
@@ -81,7 +101,6 @@ class IndexInfo {
         }
 
         // Retrieve database information if it does.
-        $dbexists = true;
 
         // Total documents.
         $this->dbcount = $DB->count_records(SEARCH_DATABASE_TABLE);
@@ -91,7 +110,7 @@ class IndexInfo {
         sort($types);
 
         foreach ($types as $type) {
-            $c = $DB->count_records(SEARCH_DATABASE_TABLE, array('doctype' => $type));
+            $c = $DB->count_records(SEARCH_DATABASE_TABLE, ['doctype' => $type]);
             $this->types[$type] = (int)$c;
         }
 
@@ -115,7 +134,7 @@ class IndexInfo {
      * @param array $err array of errors
      */
     public function valid(&$err = null) {
-        $err = array();
+        $err = [];
         $ret = true;
 
         if (!$this->is_valid_dir()) {
@@ -184,7 +203,7 @@ class IndexDBControl {
      * @uses db, CFG
      */
     public function add_document($document = null) {
-        global $DB, $CFG;
+        global $DB;
 
         if ($document == null) {
              return false;
@@ -226,6 +245,6 @@ class IndexDBControl {
     public function delete_document($document) {
         global $DB;
 
-        $DB->delete_records(SEARCH_DATABASE_TABLE, array('id' => $document->dbid));
+        $DB->delete_records(SEARCH_DATABASE_TABLE, ['id' => $document->dbid]);
     }
 }

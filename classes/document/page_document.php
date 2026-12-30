@@ -18,11 +18,10 @@
  * Global Search Engine for Moodle
  *
  * @package local_search
- * @category local
  * @subpackage document_wrappers
  * @author Michael Campanis (mchampan) [cynnical@gmail.com], Valery Fremaux [valery.fremaux@gmail.com] > 1.8
- * @contributor Tatsuva Shirai 20090530
- * @date 2008/03/31
+ * Contributor: Tatsuva Shirai 20090530
+ * Date 2008/03/31
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
  *
  * document handling for all pages
@@ -30,6 +29,7 @@
  *
  * Functions for iterating and retrieving the necessary records are now also included
  * in this file, rather than mod/page/lib.php
+ * @copyright 2026 Valery Fremaux
  */
 
 namespace local_search\document;
@@ -50,6 +50,11 @@ use StdClass;
  */
 class page_document extends document {
 
+    /**
+     * Constructor.
+     * @param mixed $page
+     * @param int $contextid
+     */
     public function __construct(&$page, $contextid) {
 
         // Generic information; required.

@@ -19,7 +19,7 @@
  *
  * @package local_search
  * @author Michael Champanis (mchampan) [cynnical@gmail.com], Valery Fremaux [valery.fremaux@gmail.com] > 1.8
- * @date 2008/03/31
+ * Date 2008/03/31
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
  *
  * The query page - accepts a user-entered query string and returns results.
@@ -42,6 +42,7 @@
  * '+author:helen +author:foster'
  *   All articles written by Helen Foster
  *
+ * @copyright 2026 Valery Fremaux
  */
 
 // Abusive PSR12 rule : adds useless spaces in string concatenation.
@@ -257,7 +258,7 @@ if ($sq->is_valid()) {
 
     echo "<br />";
 
-    echo $hitcount.' '.get_string('resultsreturnedfor', 'local_search') . " '".s($querystring)."'.";
+    echo $hitcount.' '.get_string('resultsreturnedfor', 'local_search')." '".s($querystring)."'.";
     echo '<br />';
 
     if ($hitcount > 0) {

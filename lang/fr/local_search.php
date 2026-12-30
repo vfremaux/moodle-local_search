@@ -14,11 +14,19 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
+/**
+ * Language strings of the local_search plugin.
+ *
+ * @package local_search
+ * @copyright 2026 Valery Fremaux
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
 // Abusive PSR12 rule : adds useless spaces in string concatenation.
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
 
-// Privacy
+// Privacy.
 $string['advancedsearch'] = 'Recherche avancée';
 $string['all'] = 'Tout';
 $string['asynchronous'] = 'Asynchrone (Ajax)';
@@ -110,7 +118,7 @@ $string['openedon'] = 'ouvert le';
 $string['otherssearchswitches'] = 'Autres types de plugins';
 $string['pdfhandling'] = 'Prise en charge des PDF';
 $string['pluginname'] = 'Moteur de recherche global';
-$string['privacy:metadata'] = 'Le moteur de recherche local, bien que pouvant indexer des données liées à des utisateurs, ' .
+$string['privacy:metadata'] = 'Le moteur de recherche local, bien que pouvant indexer des données liées à des utisateurs, '.
     'ne stocke lui même aucune donnée personnelle.';
 
 $string['resultsreturnedfor'] = ' résultats trouvés pour ';

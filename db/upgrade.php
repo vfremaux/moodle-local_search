@@ -18,6 +18,14 @@
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
 
+/**
+ * Xmldb local search upgrade.
+ * @param mixed $oldversion
+ * @return mixed
+ * @copyright 2026 Valery Fremaux
+ * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @package local_search
+ */
 function xmldb_local_search_upgrade($oldversion = 0) {
 
     $result = true;

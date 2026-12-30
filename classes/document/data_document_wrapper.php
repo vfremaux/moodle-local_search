@@ -19,8 +19,8 @@
  *
  * @package local_search
  * @author Valery Fremaux [valery.fremaux@gmail.com] > 1.8
- * @contributor Tatsuva Shirai 20090530
- * @date 2008/03/31
+ * Contributor: Tatsuva Shirai 20090530
+ * Date 2008/03/31
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
  *
  * document handling for data activity module
@@ -29,6 +29,7 @@
  * Functions for iterating and retrieving the necessary records are now also included
  * in this file, rather than mod/data/lib.php
  *
+ * @copyright 2026 Valery Fremaux
  */
 
 namespace local_search\document;
@@ -36,6 +37,7 @@ namespace local_search\document;
 // Abusive PSR12 rule : adds useless spaces in string concatenation.
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
+// phpcs:disable moodle.Commenting.ValidTags.Invalid
 
 use stdCLass;
 use moodle_url;
@@ -228,6 +230,8 @@ class data_document_wrapper extends document_wrapper {
      * @param int $groupid the current group used by the user when searching
      * @param int $contextid
      * @return true if access is allowed, false elsewhere
+     * @SuppressWarnings(PHPMD.CyclomaticComplexity)
+     * @SuppressWarnings(PHPMD.NPathComplexity)
      */
     public static function check_text_access($path, $itemtype, $thisid, $user, $groupid, $contextid) {
         global $CFG, $DB;

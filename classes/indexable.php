@@ -19,12 +19,13 @@
  *
  * @package local_search
  * @author Michael Campanis (mchampan) [cynnical@gmail.com], Valery Fremaux [valery.fremaux@gmail.com] > 1.8
- * @contributor Tatsuva Shirai on UTF-8 multibyte fixing
- * @date 2008/03/31
+ * Contributor: Tatsuva Shirai on UTF-8 multibyte fixing
+ * Date 2008/03/31
  * @license http://www.gnu.org/copyleft/gpl.html GNU Public License
  *
  * Base search document from which other module/block types can
  * extend.
+ * @copyright 2026 Valery Fremaux
  */
 
 namespace local_search;
@@ -33,6 +34,9 @@ namespace local_search;
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceBefore
 // phpcs:disable PSR12.Operators.OperatorSpacing.NoSpaceAfter
 
+/**
+ * Interface of the indexable objects.
+ */
 interface indexable {
     /**
      * part of standard API. Provides the set of searchable instances.
