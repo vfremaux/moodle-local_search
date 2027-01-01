@@ -57,7 +57,7 @@ class data_document extends document {
     public function __construct(&$record, $courseid, $contextid) {
 
         // Generic information; required.
-        $doc = new StdClass;
+        $doc = new StdClass();
         $doc->docid     = $record['id'];
         $doc->documenttype  = SEARCH_TYPE_DATA;
         $doc->itemtype      = 'record';
@@ -71,12 +71,10 @@ class data_document extends document {
         $doc->url       = data_document_wrapper::make_link($record['dataid'], $record['id']);
 
         // Module specific information; optional.
-        $data = new StdClass;
+        $data = new StdClass();
         $data->database = $record['dataid'];
 
         // Construct the parent class.
         parent::__construct($doc, $data, $courseid, $record['groupid'], $record['userid'], 'mod/'.SEARCH_TYPE_DATA);
     }
 }
-
-

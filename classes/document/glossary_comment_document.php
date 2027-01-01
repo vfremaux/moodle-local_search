@@ -49,7 +49,6 @@ use StdClass;
  * comments are stroed into the gneeral mdl_comments table
  */
 class glossary_comment_document extends document {
-
     /**
      * document constructor
      */
@@ -70,7 +69,7 @@ class glossary_comment_document extends document {
         $doc->url       = glossary_document_wrapper::make_link($entry['entryid']);
 
         // Module specific information; optional.
-        $data = new Stdclass;
+        $data = new Stdclass();
         $data->glossary = $entry['glossaryid'];
         $data->entryid = $entry['entryid'];
 

@@ -39,7 +39,6 @@ define('DEFAULT_POPUP_SETTINGS', "\"menubar=0,location=0,scrollbars,resizable,wi
  * a class that represents a single result record of the search engine
  */
 class SearchResult {
-
     /** @var string Url. */
     public $url;
     /** @var string Title. */
@@ -62,7 +61,6 @@ class SearchResult {
  * @SuppressWarnings(PHPMD.BooleanArgumentFlag)
  */
 class SearchQuery {
-
     /** @var mixed Index. */
     private $index;
 
@@ -205,8 +203,17 @@ class SearchQuery {
             $checked++;
 
             try {
-                $allowed = $this->can_display($USER, $hit->docid, $hit->doctype, $hit->course_id, $hit->group_id,
-                                              $hit->path, $hit->itemtype, $hit->context_id, $searchables);
+                $allowed = $this->can_display(
+                    $USER,
+                    $hit->docid,
+                    $hit->doctype,
+                    $hit->course_id,
+                    $hit->group_id,
+                    $hit->path,
+                    $hit->itemtype,
+                    $hit->context_id,
+                    $searchables
+                );
             } catch (Throwable $e) {
                 // Stale or inconsistent index entry : never let one document break the whole result page.
                 debugging('Search access check failed for document '.$hit->docid.' : '.$e->getMessage(), DEBUG_DEVELOPER);
@@ -218,7 +225,7 @@ class SearchQuery {
             }
 
             if ($visible >= $firstvisible) {
-                $resultdoc = new StdClass;
+                $resultdoc = new StdClass();
                 $resultdoc->number  = $visible;
                 $resultdoc->url     = $hit->url;
                 $resultdoc->title   = $hit->title;

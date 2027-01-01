@@ -53,7 +53,6 @@ require_once($CFG->dirroot.'/local/search/indexlib.php');
  * @SuppressWarnings(PHPMD.BooleanArgumentFlag)
  */
 class indexer {
-
     /** Number of added documents between two commits. */
     const COMMIT_EVERY = 2000;
 

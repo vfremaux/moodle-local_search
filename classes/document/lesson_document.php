@@ -53,7 +53,6 @@ require_once($CFG->dirroot.'/mod/lesson/lib.php');
  *
  */
 class lesson_document extends document {
-
     /**
      * constructor
      *
@@ -61,7 +60,7 @@ class lesson_document extends document {
     public function __construct(&$page, $lessonmoduleid, $courseid, $itemtype, $contextid) {
 
         // Generic information.
-        $doc = new StdClass;
+        $doc = new StdClass();
         $doc->docid        = $page['id'];
         $doc->documenttype = SEARCH_TYPE_LESSON;
         $doc->itemtype     = $itemtype;
@@ -75,7 +74,7 @@ class lesson_document extends document {
         $doc->url          = lesson_document_wrapper::make_link($lessonmoduleid, $itemtype, $page['id']);
 
         // Module specific information.
-        $data = new StdClass;
+        $data = new StdClass();
         $data->lesson      = $page['lessonid'];
 
         parent::__construct($doc, $data, $courseid, 0, 0, 'mod/'.SEARCH_TYPE_LESSON);

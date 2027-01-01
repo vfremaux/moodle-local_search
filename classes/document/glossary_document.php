@@ -49,7 +49,6 @@ use StdClass;
  *
  */
 class glossary_document extends document {
-
     /**
      * document constructor
      *
@@ -57,7 +56,7 @@ class glossary_document extends document {
     public function __construct(&$entry, $courseid, $contextid) {
 
         // Generic information; required.
-        $doc = new StdClass;
+        $doc = new StdClass();
         $doc->docid     = $entry['id'];
         $doc->documenttype  = SEARCH_TYPE_GLOSSARY;
         $doc->itemtype      = 'standard';
@@ -71,7 +70,7 @@ class glossary_document extends document {
         $doc->url       = glossary_document_wrapper::make_link($entry['id']);
 
         // Module specific information; optional.
-        $data = new StdClass;
+        $data = new StdClass();
         $data->glossary = $entry['glossaryid'];
 
         // Construct the parent class.

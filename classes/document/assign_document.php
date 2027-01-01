@@ -62,7 +62,7 @@ class assign_document extends document {
     public function __construct($assignment, $assignmentmoduleid, $itemtype, $courseid, $ownerid, $contextid) {
 
         // Generic information; required.
-        $doc = new StdClass;
+        $doc = new StdClass();
         $doc->docid         = $assignment['id'];
         $doc->documenttype  = SEARCH_TYPE_ASSIGN;
         $doc->itemtype      = $itemtype;
@@ -78,7 +78,7 @@ class assign_document extends document {
         $doc->url           = assign_document_wrapper::make_link($assignmentmoduleid, $itemtype, $ownerid);
 
         // Module specific information; optional.
-        $data = new StdClass;
+        $data = new StdClass();
         $data->assignment         = $assignmentmoduleid;
 
         // Construct the parent class.

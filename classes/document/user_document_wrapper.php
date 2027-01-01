@@ -53,7 +53,6 @@ require_once($CFG->dirroot.'/user/lib.php');
  * User document wrapper class.
  */
 class user_document_wrapper extends document_wrapper {
-
     /**
      * Constructs a link to a user related information.
      * @param int $instanceid the user or blog post id
@@ -191,8 +190,10 @@ class user_document_wrapper extends document_wrapper {
             }
 
             // We cannot see nothing from unconfirmed users.
-            if (!$userrecord->confirmed &&
-                    !has_capability('moodle/site:config', context_system::instance())) {
+            if (
+                !$userrecord->confirmed &&
+                    !has_capability('moodle/site:config', context_system::instance())
+            ) {
                 if (!empty($config->access_debug)) {
                     echo "search reject : unconfirmed user ";
                 }
@@ -210,8 +211,10 @@ class user_document_wrapper extends document_wrapper {
 
             // Own entries are always visible. Others need the site capability, then the blog visibility rules.
             require_once($CFG->dirroot.'/blog/lib.php');
-            if ($post->userid != $user->id
-                    && !has_capability('moodle/blog:view', context_system::instance(), $user->id)) {
+            if (
+                $post->userid != $user->id
+                    && !has_capability('moodle/blog:view', context_system::instance(), $user->id)
+            ) {
                 return false;
             }
             return blog_user_can_view_user_entry($post->userid, $post);
@@ -253,8 +256,14 @@ class user_document_wrapper extends document_wrapper {
 
         $object = clone($post);
         $void = [];
-        $document = search_get_physical_file($void, $file, $object, $context->id,
-                '\\local_search\\document\\user_blog_attachment_document', true);
+        $document = search_get_physical_file(
+            $void,
+            $file,
+            $object,
+            $context->id,
+            '\\local_search\\document\\user_blog_attachment_document',
+            true
+        );
         return $document ?: null;
     }
 }

@@ -68,7 +68,7 @@ function search_collect_searchables($namelist = false, $verbose = false) {
     $searchabletypes = array_values(search_get_document_types());
 
     // Add courses.
-    $courseobj = new StdClass;
+    $courseobj = new StdClass();
     $courseobj->name = 'course';
     $courseobj->location = 'internal';
     $searchables['course'] = $courseobj;
@@ -76,7 +76,6 @@ function search_collect_searchables($namelist = false, $verbose = false) {
 
     // Get all installed modules.
     if ($mods = $DB->get_records('modules', [], 'name', 'id,name')) {
-
         foreach ($mods as $mod) {
             if (in_array($mod->name, $searchabletypes)) {
                 $mod->location = 'internal';
@@ -130,7 +129,7 @@ function search_collect_searchables($namelist = false, $verbose = false) {
         // Prepend the "local_" prefix to discriminate document type plugins.
         foreach ($locals as $localpath) {
             $component = basename($localpath);
-            $local = new StdClass;
+            $local = new StdClass();
             $local->dirname = $component;
             $local->name = 'local_'.$component;
             if (in_array('SEARCH_TYPE_'.strtoupper($component), $searchabletypes)) {
@@ -261,7 +260,7 @@ function search_get_additional_modules() {
     }
 
     $ret = [];
-    $temp = new StdClass;
+    $temp = new StdClass();
     foreach ($extras as $extra) {
         $temp->name = $extra;
         $temp->location = 'internal';

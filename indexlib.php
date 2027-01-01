@@ -43,7 +43,6 @@ require_once($CFG->dirroot.'/local/search/Zend/Search/Lucene.php');
  * main class for searchable information in the Lucene index
  */
 class IndexInfo {
-
     /** @var mixed Index data directory. */
     private $path;
 
@@ -196,7 +195,6 @@ class IndexInfo {
  * Used to control the search index database table
  */
 class IndexDBControl {
-
     /**
      * add a document record to the table
      * @param document must be a Lucene SearchDocument instance
@@ -210,7 +208,7 @@ class IndexDBControl {
         }
 
         // Object to insert into db.
-        $doc = new StdClass;
+        $doc = new StdClass();
         $doc->doctype   = $document->doctype;
         $doc->docid     = $document->docid;
         $doc->itemtype  = $document->itemtype;

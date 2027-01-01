@@ -58,7 +58,6 @@ require_once($CFG->dirroot.'/mod/wiki/locallib.php');
  * serialised into a binary field in the index.
  */
 class wiki_document extends document {
-
     /**
      * Constructor.
      * @param mixed $page
@@ -71,7 +70,7 @@ class wiki_document extends document {
     public function __construct(&$page, $wikiid, $courseid, $groupid, $userid, $contextid) {
 
         // Generic information; required.
-        $doc = new StdClass;
+        $doc = new StdClass();
         $doc->docid         = $page['id'];
         $doc->documenttype  = SEARCH_TYPE_WIKI;
         $doc->itemtype      = 'standard';
@@ -86,7 +85,7 @@ class wiki_document extends document {
         $doc->url       = wiki_document_wrapper::make_link($page['id']);
 
         // Module specific information; optional.
-        $data = new StdClass;
+        $data = new StdClass();
         $data->version  = $page['version'] ?? 0;
         $data->wiki     = $wikiid;
 

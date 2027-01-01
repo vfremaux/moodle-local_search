@@ -51,7 +51,6 @@ require_once($CFG->dirroot.'/blog/lib.php');
  * A class for representing searchable information in user metadata.
  */
 class user_document extends document {
-
     /**
      * Constructor.
      */
@@ -59,7 +58,7 @@ class user_document extends document {
         global $DB;
 
         // Generic information; required.
-        $doc = new StdClass;
+        $doc = new StdClass();
         $doc->docid         = $userhash['id'];
         $doc->documenttype  = SEARCH_TYPE_USER;
         $doc->itemtype      = 'user';
@@ -91,6 +90,5 @@ class user_document extends document {
         $this->addField(\Zend_Search_Lucene_Field::Keyword('institution', $userhash['institution'], $encoding));
         $this->addField(\Zend_Search_Lucene_Field::Keyword('department', $userhash['department'], $encoding));
         $this->addField(\Zend_Search_Lucene_Field::Keyword('country', $userhash['country'], $encoding));
-
     }
 }

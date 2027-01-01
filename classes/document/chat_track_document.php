@@ -71,8 +71,11 @@ class chat_track_document extends document {
         // Remove '(ip.ip.ip.ip)' from chat author list.
         $doc->author        = preg_replace('/\(.*?\)/', '', $chatsession['authors']);
         $doc->contents      = $chatsession['content'];
-        $doc->url           = chat_document_wrapper::make_link($chatmoduleid, $chatsession['sessionstart'],
-                                                               $chatsession['sessionend']);
+        $doc->url           = chat_document_wrapper::make_link(
+            $chatmoduleid,
+            $chatsession['sessionstart'],
+            $chatsession['sessionend']
+        );
 
         // Module specific information; optional.
         $data = new StdClass();
@@ -82,4 +85,3 @@ class chat_track_document extends document {
         parent::__construct($doc, $data, $courseid, $groupid, 0, 'mod/'.SEARCH_TYPE_CHAT);
     }
 }
-

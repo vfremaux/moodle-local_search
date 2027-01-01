@@ -85,7 +85,14 @@ class course_document_wrapper extends document_wrapper {
             $teacherkeystoexclude = [];
         }
         $course->graders = get_users_by_capability(
-            $context, 'moodle/course:grade', 'u.id,u.firstname,u.lastname', '', '', '', '', $teacherkeystoexclude
+            $context,
+            'moodle/course:grade',
+            'u.id,u.firstname,u.lastname',
+            '',
+            '',
+            '',
+            '',
+            $teacherkeystoexclude
         );
 
         $documents[] = new course_document($course, $course->id, 0, $course, 0, $context->id);

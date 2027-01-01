@@ -58,7 +58,7 @@ class scorm_document extends document {
     public function __construct(&$scorm, $contextid) {
 
         // Generic information; required.
-        $doc = new StdClass;
+        $doc = new StdClass();
         $doc->docid     = $scorm['trueid'];
         $doc->documenttype = SEARCH_TYPE_SCORM;
         $doc->itemtype     = '';
@@ -76,7 +76,7 @@ class scorm_document extends document {
         }
 
         // Module specific information; optional.
-        $data = new StdClass;
+        $data = new StdClass();
         $data = [];
 
         // Construct the parent class.

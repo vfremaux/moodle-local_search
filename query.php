@@ -92,7 +92,6 @@ if ($pages && isset($_SESSION['search_advanced_query'])) {
     // If both are set, then we are busy browsing through the result pages of an advanced query.
     $adv = unserialize($_SESSION['search_advanced_query']);
 } else if ($advanced) {
-
     // Otherwise we are dealing with a new advanced query.
     unset($_SESSION['search_advanced_query']);
 
@@ -279,9 +278,10 @@ if ($sq->is_valid()) {
         $searchables = search_collect_searchables(false, false);
 
         foreach ($hits as $listing) {
-
             $coursename = format_string(
-                $DB->get_field('course', 'fullname', ['id' => $listing->courseid]), true, ['context' => $context]
+                $DB->get_field('course', 'fullname', ['id' => $listing->courseid]),
+                true,
+                ['context' => $context]
             );
             if ($listing->doctype == 'user') {
                 // A special handle for users.
@@ -317,7 +317,6 @@ if ($sq->is_valid()) {
     print_string('tofetchtheseresults', 'local_search');
     echo '.';
     echo '</div>';
-
 }
 echo $OUTPUT->box_end();
 

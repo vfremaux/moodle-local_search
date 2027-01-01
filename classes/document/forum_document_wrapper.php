@@ -55,7 +55,6 @@ require_once($CFG->dirroot.'/mod/forum/lib.php');
  * Forum document wrapper class.
  */
 class forum_document_wrapper extends document_wrapper {
-
     /**
      * constructs a valid link to a chat content
      * @param discussion_id the discussion
@@ -143,8 +142,13 @@ class forum_document_wrapper extends document_wrapper {
         }
         $post->groupid = $discussion->groupid;
         $vars = get_object_vars($post);
-        return new forum_document($vars, $discussion->forum, $discussion->course, $itemtype,
-                context_module::instance($cm->id)->id);
+        return new forum_document(
+            $vars,
+            $discussion->forum,
+            $discussion->course,
+            $itemtype,
+            context_module::instance($cm->id)->id
+        );
     }
 
     /**

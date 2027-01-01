@@ -49,8 +49,10 @@ function get_text_for_indexing_htm($physicalfilepath) {
         $prefix = $matches[1];
         $metaattributes = $matches[2];
         $suffix = $matches[3];
-        if (preg_match('/name="(keywords|description)"/i', $metaattributes)
-                && preg_match('/content="([^"]+)"/i', $metaattributes, $matches)) {
+        if (
+            preg_match('/name="(keywords|description)"/i', $metaattributes)
+                && preg_match('/content="([^"]+)"/i', $metaattributes, $matches)
+        ) {
             $text = $prefix.' '.$matches[1].' '.$suffix;
         }
     }

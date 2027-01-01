@@ -60,7 +60,7 @@ class resource_document extends document {
     public function __construct(&$resource, $contextid) {
 
         // Generic information; required.
-        $doc = new StdClass;
+        $doc = new StdClass();
         $doc->docid     = $resource['trueid'];
         $doc->documenttype = SEARCH_TYPE_RESOURCE;
         $doc->itemtype     = 'file';
@@ -73,7 +73,7 @@ class resource_document extends document {
         $doc->url       = resource_document_wrapper::make_link($resource['id']);
 
         // Module specific information; optional.
-        $data = new StdClass;
+        $data = new StdClass();
         $data = [];
 
         // Construct the parent class.

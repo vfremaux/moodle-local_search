@@ -177,7 +177,7 @@ class chat_document_wrapper extends document_wrapper {
     public static function single_document($id, $itemtype) {
         global $DB;
 
-        list($chatid, $sessionstart, $sessionend) = explode('-', $id);
+        [$chatid, $sessionstart, $sessionend] = explode('-', $id);
         if (!$chat = $DB->get_record('chat', ['id' => $chatid])) {
             return null;
         }

@@ -92,8 +92,10 @@ class data_document_wrapper extends document_wrapper {
         $records = [];
         if ($data) {
             foreach ($data as $adatum) {
-                if ($typematch == '*' ||
-                        preg_match("/\\b{$fieldset[$adatum->fieldid]->type}\\b/", $typematch)) {
+                if (
+                    $typematch == '*' ||
+                        preg_match("/\\b{$fieldset[$adatum->fieldid]->type}\\b/", $typematch)
+                ) {
                     if (!isset($records[$adatum->recordid])) {
                         $records[$adatum->recordid]['_first'] = $adatum->content.' '.$adatum->content1.' '.$adatum->content2;
                         $records[$adatum->recordid]['_first'] .= ' '.$adatum->content3.' '.$adatum->content4.' ';
@@ -300,7 +302,7 @@ class data_document_wrapper extends document_wrapper {
         }
 
         // Activity availability period.
-        list($available) = data_get_time_availability_status($data, false, $cm->context);
+        [$available] = data_get_time_availability_status($data, false, $cm->context);
         return $available;
     }
 

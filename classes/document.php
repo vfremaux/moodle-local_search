@@ -156,4 +156,3 @@ abstract class document extends Zend_Search_Lucene_Document {
         return local_search_filter_extended_chars((string)$text);
     }
 }
-

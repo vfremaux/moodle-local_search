@@ -54,7 +54,6 @@ require_once($CFG->dirroot.'/mod/forum/lib.php');
  *
  */
 class forum_attachment_document extends document {
-
     /**
      * constructor
      */
@@ -62,7 +61,7 @@ class forum_attachment_document extends document {
         global $DB;
 
         // Generic information.
-        $doc = new StdClass;
+        $doc = new StdClass();
 
         $doc->title        = $post['subject'];
 
@@ -79,7 +78,7 @@ class forum_attachment_document extends document {
         $doc->contextid    = $contextid;
 
         // Module specific information.
-        $data = new StdClass;
+        $data = new StdClass();
         $data->forum      = $forumid;
         $data->discussion = $post['discussion'];
         $data->filearea = $filearea;

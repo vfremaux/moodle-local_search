@@ -46,7 +46,6 @@ use StdClass;
  * Document wrapper for core labels.
  */
 class label_document_wrapper extends document_wrapper {
-
     /**
      * constructs valid access links to information
      * @param int $instanceid the id of the course the label belongs to

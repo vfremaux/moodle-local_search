@@ -149,7 +149,7 @@ if (has_capability('moodle/site:config', context_system::instance())) {
 
 // This is the standard summary table for normal users, shows document counts.
 
-$table = new html_table;
+$table = new html_table();
 $table->tablealign = 'center';
 $table->align = ['right', 'left'];
 $table->wrap = ['nowrap', 'nowrap'];
@@ -160,7 +160,6 @@ $table->width = '500';
 // Add extra fields if we're admin.
 
 if (has_capability('moodle/site:config', context_system::instance())) {
-
     // Technical information is only disclosed to administrators.
     $table->data[] = ["<strong>{$databasestr}</strong>", "<em><strong>{$CFG->prefix}".SEARCH_DATABASE_TABLE.'</strong></em>'];
 

@@ -281,8 +281,14 @@ class assign_document_wrapper extends document_wrapper {
         $object->courseid = $assignment->course;
 
         $void = [];
-        $document = search_get_physical_file($void, $file, $object, $context->id,
-                '\\local_search\\document\\assign_submission_document', true);
+        $document = search_get_physical_file(
+            $void,
+            $file,
+            $object,
+            $context->id,
+            '\\local_search\\document\\assign_submission_document',
+            true
+        );
         return $document ?: null;
     }
 }

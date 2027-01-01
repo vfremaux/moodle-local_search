@@ -49,7 +49,7 @@ class assign_submission_document extends document {
     public function __construct($submission, $contextid) {
 
         // Generic information; required.
-        $doc = new StdClass;
+        $doc = new StdClass();
         $doc->docid         = $submission['fileid'];
         $doc->documenttype  = SEARCH_TYPE_ASSIGN;
         $doc->itemtype      = 'submission';
@@ -65,7 +65,7 @@ class assign_submission_document extends document {
         $doc->url           = assign_document_wrapper::make_link($submission['cmid'], 'submission');
 
         // Module specific information; optional.
-        $data = new StdClass;
+        $data = new StdClass();
         $data->assignment         = $submission['cmid'];
         $data->submission         = $submission['id'];
 

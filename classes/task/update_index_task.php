@@ -37,7 +37,6 @@ require_once($CFG->dirroot.'/local/search/lib.php');
  * Scheduled task to update search Lucene index with new entries.
  */
 class update_index_task extends \core\task\scheduled_task {
-
     /**
      * Get a descriptive name for this task (shown to admins).
      *

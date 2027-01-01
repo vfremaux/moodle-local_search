@@ -49,7 +49,6 @@ use StdClass;
  *
  */
 class page_document extends document {
-
     /**
      * Constructor.
      * @param mixed $page
@@ -58,7 +57,7 @@ class page_document extends document {
     public function __construct(&$page, $contextid) {
 
         // Generic information; required.
-        $doc = new StdClass;
+        $doc = new StdClass();
         $doc->docid         = $page['trueid'];
         $doc->documenttype  = SEARCH_TYPE_PAGE;
         $doc->itemtype      = 'page';
@@ -71,7 +70,7 @@ class page_document extends document {
         $doc->url       = page_document_wrapper::make_link($page['id']);
 
         // Module specific information; optional.
-        $data = new StdClass;
+        $data = new StdClass();
         $data = [];
 
         // Construct the parent class.

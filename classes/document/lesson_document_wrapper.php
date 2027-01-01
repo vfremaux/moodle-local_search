@@ -53,7 +53,6 @@ require_once($CFG->dirroot.'/mod/lesson/lib.php');
  * Lesson document wrapper class.
  */
 class lesson_document_wrapper extends document_wrapper {
-
     /**
      * constructs a valid link to a chat content
      * @param int $lessonid the lesson module
@@ -68,7 +67,6 @@ class lesson_document_wrapper extends document_wrapper {
         $itemtype = array_shift($extravars);
 
         if ($itemtype == 'page') {
-
             $itemid = array_shift($extravars);
             return new moodle_url('/mod/lesson/view.php', ['id' => $instanceid, 'pageid' => $itemid]);
         }
@@ -198,5 +196,4 @@ class lesson_document_wrapper extends document_wrapper {
         // With only one try allowed, the page is only shown if it has been correctly answered.
         return $lesson->retake || $DB->record_exists('lesson_attempts', $params + ['correct' => 1]);
     }
-
 }

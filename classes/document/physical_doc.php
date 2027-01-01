@@ -62,7 +62,6 @@ function get_text_for_indexing_doc($physicalfilepath) {
         if (!file_exists("{$moodleroot}{$matches[0]}")) {
             mtrace('Error with MSWord to text converter command : executable not found at '.$moodleroot.$config->word_to_text_cmd);
         } else {
-
             $command = trim($config->word_to_text_cmd);
             if ($CFG->ostype == 'WINDOWS') {
                 $command = str_replace('/', '\\', $command);

@@ -50,7 +50,6 @@ use StdClass;
  * Scorm document wrapper class.
  */
 class scorm_document_wrapper extends document_wrapper {
-
     /**
      * constructs valid access links to information
      * @param resourceId the of the resource
@@ -144,8 +143,14 @@ class scorm_document_wrapper extends document_wrapper {
                 $file = reset($files);
                 $void = [];
                 $physical = clone($object);
-                $document = search_get_physical_file($void, $file, $physical, $context->id,
-                        '\\local_search\\document\\scorm_document', true);
+                $document = search_get_physical_file(
+                    $void,
+                    $file,
+                    $physical,
+                    $context->id,
+                    '\\local_search\\document\\scorm_document',
+                    true
+                );
                 if ($document) {
                     return $document;
                 }

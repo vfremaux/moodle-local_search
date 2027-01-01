@@ -52,14 +52,13 @@ require_once($CFG->dirroot.'/blog/lib.php');
  *
  */
 class user_post_document extends document {
-
     /**
      * Constructor.
      */
     public function __construct(&$post, $userid, $contextid) {
 
         // Generic information; required.
-        $doc = new StdClass;
+        $doc = new StdClass();
         $doc->docid         = $post['id'];
         $doc->documenttype  = SEARCH_TYPE_USER;
         $doc->itemtype      = 'post';

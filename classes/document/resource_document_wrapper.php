@@ -137,8 +137,14 @@ class resource_document_wrapper extends document_wrapper {
                 $file = reset($files);
                 $void = [];
                 $physical = clone($object);
-                $document = search_get_physical_file($void, $file, $physical, $context->id,
-                        '\\local_search\\document\\resource_document', true);
+                $document = search_get_physical_file(
+                    $void,
+                    $file,
+                    $physical,
+                    $context->id,
+                    '\\local_search\\document\\resource_document',
+                    true
+                );
                 if ($document) {
                     return $document;
                 }

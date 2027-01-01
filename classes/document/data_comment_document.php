@@ -52,7 +52,7 @@ class data_comment_document extends document {
     public function __construct(&$comment, $courseid, $contextid) {
 
         // Generic information; required.
-        $doc = new StdClass;
+        $doc = new StdClass();
         $doc->docid     = $comment['id'];
         $doc->documenttype  = SEARCH_TYPE_DATA;
         $doc->itemtype      = 'comment';

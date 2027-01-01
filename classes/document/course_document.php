@@ -47,7 +47,6 @@ use local_search\document;
  * a class for representing searchable information for searching courses
  */
 class course_document extends document {
-
     /**
      * constructor
      * @param object $courseobj
@@ -60,7 +59,7 @@ class course_document extends document {
      */
     public function __construct($courseobj, $courseid, $unusedmodid, $unusedcourseid, $unusedgroupid, $contextid) {
         // Generic information; required.
-        $doc = new StdClass;
+        $doc = new StdClass();
         $doc->docid = $courseid;
         $doc->documenttype = SEARCH_TYPE_COURSE;
         $doc->itemtype = 'coursedata';

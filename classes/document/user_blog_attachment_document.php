@@ -51,14 +51,13 @@ require_once($CFG->dirroot.'/blog/lib.php');
  * a class for representing searchable information in user metadata
  */
 class user_blog_attachment_document extends document {
-
     /**
      * constructor
      */
     public function __construct(&$post, $contextid) {
 
         // Generic information; required.
-        $doc = new StdClass;
+        $doc = new StdClass();
         $doc->docid         = $post['id'];
         $doc->documenttype  = SEARCH_TYPE_USER;
         $doc->itemtype      = 'attachment';

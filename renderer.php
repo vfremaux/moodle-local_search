@@ -38,7 +38,6 @@
  * Local search renderer class.
  */
 class local_search_renderer extends plugin_renderer_base {
-
     /**
      * Search result.
      * @param mixed $listing
@@ -56,7 +55,7 @@ class local_search_renderer extends plugin_renderer_base {
             $scorestr = get_string('score', 'local_search');
             $authorstr = get_string('author', 'local_search');
         }
-        $template = new StdClass;
+        $template = new StdClass();
         $template->listingnumber = $listing->number + 1;
         $template->listingicon = $listing->icon;
         $template->listingtitle = $listing->title;
@@ -81,7 +80,7 @@ class local_search_renderer extends plugin_renderer_base {
     public function simple_form($querystring) {
         global $OUTPUT;
 
-        $template = new StdClass;
+        $template = new StdClass();
         $template->searchurl = new moodle_url('/local/search/query.php', ['a' => 1]);
         $template->staturl = new moodle_url('/local/search/stats.php');
         $template->querystring = $querystring;
@@ -98,7 +97,7 @@ class local_search_renderer extends plugin_renderer_base {
     public function advanced_form($adv, $moduletypes) {
         global $OUTPUT;
 
-        $template = new StdClass;
+        $template = new StdClass();
         $template->mustappear = $adv->mustappear;
         $template->notappear = $adv->notappear;
         $template->canappear = $adv->canappear;
@@ -131,7 +130,7 @@ class local_search_renderer extends plugin_renderer_base {
      * @return mixed
      */
     public function course_search_form($value) {
-        $template = new StdClass;
+        $template = new StdClass();
         $params = [
             'a' => 1,
         ];

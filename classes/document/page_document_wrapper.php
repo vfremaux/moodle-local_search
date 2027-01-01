@@ -48,7 +48,6 @@ use StdClass;
  * Page document wrapper class.
  */
 class page_document_wrapper extends document_wrapper {
-
     /**
      * constructs valid access links to information
      * @param pageId the of the page

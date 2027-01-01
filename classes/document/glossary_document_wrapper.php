@@ -48,7 +48,6 @@ use StdClass;
  * Glossary document wrapper class.
  */
 class glossary_document_wrapper extends document_wrapper {
-
     /**
      * constructs valid access links to information
      * @param entry_id the id of the glossary entry

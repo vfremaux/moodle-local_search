@@ -77,7 +77,6 @@ mtrace("Checking activity modules:\n");
 
 // Get all installed modules.
 if ($mods = $DB->get_records('modules', [], 'name', 'id,name')) {
-
     $searchabletypes = array_values(search_get_document_types());
 
     foreach ($mods as $mod) {
@@ -124,7 +123,6 @@ mtrace(count($additional).' additional to search in.');
 $searchables = array_merge($searchables, $additional);
 
 foreach ($searchables as $mod) {
-
     $key = 'search_in_'.$mod->name;
     if (isset($CFG->$key) && !$CFG->$key) {
         mtrace("module $key has been administratively disabled. Skipping...\n");

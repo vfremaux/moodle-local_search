@@ -54,14 +54,13 @@ require_once($CFG->dirroot.'/mod/forum/lib.php');
  *
  */
 class forum_document extends document {
-
     /**
      * constructor
      */
     public function __construct(&$post, $forumid, $courseid, $itemtype, $contextid) {
 
         // Generic information.
-        $doc = new StdClass;
+        $doc = new StdClass();
         $doc->docid        = $post['id'];
         $doc->documenttype = SEARCH_TYPE_FORUM;
         $doc->itemtype     = $itemtype;
@@ -75,7 +74,7 @@ class forum_document extends document {
         $doc->url          = forum_document_wrapper::make_link($post['discussion'], $post['id']);
 
         // Module specific information.
-        $data = new StdClass;
+        $data = new StdClass();
         $data->forum      = $forumid;
         $data->discussion = $post['discussion'];
 
